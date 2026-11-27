@@ -1,625 +1,1086 @@
 <!DOCTYPE html>
-<html><head><meta charset="UTF-8">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<html lang="fr"><head><meta charset="UTF-8">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+:root{--bg:#F7F6F3;--sur:#fff;--sur2:#F0EEE9;--bdr:#E2DED6;--bdr2:#CBC6BC;--tx:#1A1916;--tx2:#6B6760;--tx3:#9B9690;--bl:#1B4FBF;--bll:#EEF2FB;--blm:#6B8ED6;--gn:#1A7A4A;--gnl:#EBF5F0;--or:#B85C00;--orl:#FDF3E7;--r:8px;--rl:12px}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:var(--font-sans,'system-ui');font-size:14px;color:var(--color-text-primary);background:var(--color-background-tertiary)}
-.app{max-width:1400px;margin:0 auto;padding:1.5rem}
-.tabs{display:flex;gap:2px;border-bottom:0.5px solid var(--color-border-tertiary);margin-bottom:1.5rem;flex-wrap:wrap}
-.tab{padding:8px 18px;cursor:pointer;border-radius:6px 6px 0 0;font-size:13px;font-weight:500;color:var(--color-text-secondary);background:transparent;border:0.5px solid transparent;border-bottom:none;position:relative;top:1px}
-.tab.active{color:var(--color-text-primary);background:var(--color-background-primary);border-color:var(--color-border-tertiary)}
+body{font-family:'DM Sans',sans-serif;font-size:14px;color:var(--tx);background:var(--bg)}
+.shell{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.topbar{display:flex;align-items:center;gap:10px;padding:0 20px;height:50px;background:var(--sur);border-bottom:1px solid var(--bdr);flex-shrink:0}
+.topbar-title{font-size:15px;font-weight:600}
+.tb-badge{font-size:11px;font-weight:500;padding:2px 8px;border-radius:99px;background:var(--bll);color:var(--bl)}
+.save-status{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--sur2);color:var(--tx3)}
+.save-status.ok{background:var(--gnl);color:var(--gn)}
+.save-status.local{background:var(--orl);color:var(--or)}
+.tabs-bar{display:flex;padding:0 20px;background:var(--sur);border-bottom:1px solid var(--bdr);flex-shrink:0;overflow-x:auto}
+.tab{padding:10px 16px;font-size:13px;font-weight:500;color:var(--tx2);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:color .15s,border-color .15s}
+.tab:hover{color:var(--tx)}.tab.active{color:var(--bl);border-bottom-color:var(--bl)}
+.content{flex:1;overflow-y:auto;padding:20px}
 .panel{display:none}.panel.active{display:block}
-.card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:1.25rem;margin-bottom:1rem}
-.drop-zone{border:1.5px dashed var(--color-border-secondary);border-radius:var(--border-radius-lg);padding:2.5rem 2rem;text-align:center;cursor:pointer;transition:background .15s}
-.drop-zone:hover{background:var(--color-background-secondary)}
-.drop-zone input{display:none}
-.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:transparent;cursor:pointer;font-size:13px;font-weight:500;color:var(--color-text-primary);transition:background .1s}
-.btn:hover{background:var(--color-background-secondary)}
-.btn.primary{background:#185FA5;color:#fff;border-color:#185FA5}.btn.primary:hover{background:#0C447C}
-.btn.danger{color:#A32D2D;border-color:#F7C1C1}.btn.danger:hover{background:#FCEBEB}
-.btn.sm{padding:4px 12px;font-size:12px}
-.btn:disabled{opacity:.4;cursor:default;pointer-events:none}
-.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:500}
-.badge-info{background:#E6F1FB;color:#0C447C}.badge-del{background:#FCEBEB;color:#791F1F;text-decoration:line-through}.badge-ok{background:#EAF3DE;color:#3B6D11}.badge-warn{background:#FAEEDA;color:#633806}
-.tbl-outer{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);overflow:hidden}
-.tbl-scroll{overflow:auto;max-height:400px}
-table{width:100%;border-collapse:collapse;font-size:12px}
-th{background:var(--color-background-secondary);padding:7px 12px;text-align:left;font-weight:500;border-bottom:0.5px solid var(--color-border-tertiary);white-space:nowrap;position:sticky;top:0;z-index:1}
-td{padding:6px 12px;border-bottom:0.5px solid var(--color-border-tertiary);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
-tr:last-child td{border:none}
-tr:hover td{background:var(--color-background-secondary)}
-th.deleted{background:#FCEBEB;color:#A32D2D;text-decoration:line-through}
-.pager{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:0.5px solid var(--color-border-tertiary);background:var(--color-background-secondary);font-size:12px;color:var(--color-text-secondary)}
+.loading{display:flex;flex-direction:column;align-items:center;justify-content:center;height:300px;gap:14px;color:var(--tx2)}
+.spinner{width:30px;height:30px;border:3px solid var(--bdr2);border-top-color:var(--bl);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.card{background:var(--sur);border:1px solid var(--bdr);border-radius:var(--rl);padding:16px;margin-bottom:14px}
+.card-title{font-size:12px;font-weight:600;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.stat-card{background:var(--sur);border:1px solid var(--bdr);border-radius:var(--rl);padding:14px 16px}
+.stat-label{font-size:11px;font-weight:500;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.stat-val{font-size:24px;font-weight:600;letter-spacing:-.4px}
+.stat-sub{font-size:11px;color:var(--tx3);margin-top:3px}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:var(--r);border:1px solid var(--bdr2);background:var(--sur);cursor:pointer;font-size:13px;font-weight:500;color:var(--tx);font-family:inherit;transition:background .1s}
+.btn:hover{background:var(--sur2)}.btn.primary{background:var(--bl);color:#fff;border-color:var(--bl)}.btn.primary:hover{background:#163FA0}
+.btn.sm{padding:3px 9px;font-size:12px}
+select,input[type=text]{padding:6px 10px;border:1px solid var(--bdr2);border-radius:var(--r);background:var(--sur);color:var(--tx);font-size:13px;font-family:inherit;outline:none}
+select:focus,input[type=text]:focus{border-color:var(--bl)}
+label{font-size:12px;font-weight:500;color:var(--tx2);display:block;margin-bottom:3px}
+.tbl-wrap{border:1px solid var(--bdr);border-radius:var(--rl);overflow:hidden;background:var(--sur)}
+table{width:100%;border-collapse:collapse;font-size:12px;font-family:'DM Mono',monospace}
+thead th{background:var(--sur2);padding:7px 11px;text-align:left;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--tx2);border-bottom:1px solid var(--bdr);white-space:nowrap;position:sticky;top:0;z-index:1;cursor:pointer;user-select:none}
+thead th:hover{background:#E5E2DB}
+thead th.sa::after{content:' ↑'}thead th.sd::after{content:' ↓'}
+tbody td{padding:6px 11px;border-bottom:1px solid var(--bdr);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+tbody tr:last-child td{border:none}tbody tr:hover td{background:var(--bll)}
+.pager{display:flex;align-items:center;gap:8px;padding:7px 13px;border-top:1px solid var(--bdr);background:var(--sur2);font-size:12px;color:var(--tx2)}
 .pager-info{flex:1}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:1rem}
-.stat{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:.75rem 1rem}
-.stat-label{font-size:11px;color:var(--color-text-secondary);margin-bottom:4px}
-.stat-val{font-size:20px;font-weight:500}
-.pivot-controls{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-bottom:1rem}
-select{padding:7px 10px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);color:var(--color-text-primary);font-size:13px;width:100%}
-.pivot-tbl th{background:#E6F1FB;color:#0C447C}
-.pivot-tbl th.total{background:#185FA5;color:#fff}
-.pivot-tbl td.total{font-weight:500;background:var(--color-background-secondary)}
-.chart-controls{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-bottom:1rem}
-.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem}
-.chart-card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:1rem;position:relative}
-.chart-card.drilled{border-color:#185FA5;border-width:1.5px}
-.chart-card-title{font-size:12px;font-weight:500;color:var(--color-text-secondary);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between}
+.pv-presets{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;background:var(--sur2);border-radius:var(--r)}
+.pv-preset-desc{font-size:12px;color:var(--tx2);margin:-4px 0 12px;font-style:italic;min-height:1em}
+.pv-builder{display:grid;grid-template-columns:200px 1fr;gap:14px;margin-bottom:14px}
+.pv-fields{background:var(--sur);border:1px solid var(--bdr);border-radius:var(--rl);padding:12px}
+.pv-fields-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--tx3);margin-bottom:8px}
+.field-list{display:flex;flex-direction:column;gap:3px;max-height:400px;overflow-y:auto}
+.fi{padding:6px 9px;border-radius:var(--r);font-size:12px;font-weight:500;background:var(--sur2);border:1px solid var(--bdr);cursor:pointer}
+.fi:hover{border-color:var(--bdr2)}
+.fi.num{border-left:3px solid var(--bl);color:var(--bl);background:var(--bll)}
+.fi.cpt{border-left:3px solid var(--gn);color:var(--gn);background:var(--gnl)}
+.fi.excl{border-left:3px solid var(--bdr2);color:var(--tx3);opacity:.5;cursor:default}
+.fi.calc::before{content:'ƒ ';font-style:italic;opacity:.7}
+.pv-zones{display:flex;flex-direction:column;gap:10px}
+.pv-zone{background:var(--sur);border:1px dashed var(--bdr2);border-radius:var(--rl);padding:10px 12px}
+.pv-zone-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--tx3);margin-bottom:3px}
+.pv-zone-desc{font-size:11px;color:var(--tx3);font-style:italic;margin-bottom:6px}
+.zone-chips{display:flex;flex-wrap:wrap;gap:5px;min-height:24px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:500;background:var(--bll);color:var(--bl);border:1px solid var(--blm)}
+.chip.num{background:var(--gnl);color:var(--gn);border-color:#7CC4A0}
+.chip .x{cursor:pointer;opacity:.6;font-size:13px}.chip .x:hover{opacity:1}
+.pv-table-wrap{overflow:auto;border:1px solid var(--bdr);border-radius:var(--rl);max-height:500px}
+.pvt{border-collapse:collapse;font-size:12px;font-family:'DM Mono',monospace}
+.pvt th{background:var(--sur2);padding:7px 11px;border:1px solid var(--bdr);font-weight:600;font-size:11px;white-space:nowrap;text-align:center;color:var(--tx2);cursor:pointer;position:sticky;top:0;z-index:1}
+.pvt th:hover{background:#E0DDD7}.pvt th.rh{text-align:left}
+.pvt th.sa::after{content:' ↑'}.pvt th.sd::after{content:' ↓'}
+.pvt td{padding:6px 11px;border:1px solid var(--bdr);text-align:right;white-space:nowrap;position:relative;min-width:70px}
+.pvt td.rl{text-align:left;font-weight:500;background:var(--sur2);position:sticky;left:0;z-index:1}
+.pvt tr.tr-total td{background:var(--bl);color:#fff;font-weight:600}
+.pvt tr.tr-total td.rl{background:var(--bl);color:#fff}
+.pvt td.tc{background:var(--bll);font-weight:600;color:var(--bl)}
+.pvt tr.tr-total td.tc{background:#0F3A9A;color:#fff}
+.muted{color:var(--tx3)}
+.pv-note{font-size:11px;color:var(--or);margin:6px 0}
+.hbar{position:absolute;left:0;top:0;height:100%;opacity:.13;pointer-events:none}
+.cv{position:relative;z-index:1}
+.ch-controls{display:flex;gap:12px;align-items:flex-end;margin-bottom:14px;flex-wrap:wrap}
+.ch-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.ch-card{background:var(--sur);border:1px solid var(--bdr);border-radius:var(--rl);padding:14px}
+.ch-card.drilled{border-color:var(--bl);border-width:1.5px}
+.ch-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.ch-title{font-size:12px;font-weight:600;color:var(--tx2)}
 canvas{max-height:240px;cursor:pointer}
-.breadcrumb{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;flex-wrap:wrap;min-height:20px}
-.bc-item{color:#185FA5;cursor:pointer;text-decoration:underline}
-.bc-item.current{color:var(--color-text-primary);text-decoration:none;cursor:default;font-weight:500}
-.bc-sep{color:var(--color-text-secondary)}
-.drill-hint{font-size:11px;color:var(--color-text-secondary);margin-bottom:10px;font-style:italic}
-.drill-panel{display:none}.drill-panel.visible{display:block}
-.drill-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px}
-.drill-title{font-size:13px;font-weight:500}
-.col-picker{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:1rem;margin-bottom:1rem}
-.col-picker-title{font-size:13px;font-weight:500;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
-.col-picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;max-height:160px;overflow:auto}
-.col-check{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;padding:4px 6px;border-radius:4px}
-.col-check:hover{background:var(--color-background-secondary)}
-.col-check input{cursor:pointer;width:14px;height:14px}
-.status-bar{display:flex;align-items:center;justify-content:space-between;background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:8px 14px;margin-bottom:1rem;font-size:12px;color:var(--color-text-secondary);flex-wrap:wrap;gap:8px}
-.save-dot{width:8px;height:8px;border-radius:50%;background:#C0DD97;display:inline-block;margin-right:6px}
-.save-dot.saving{background:#FAC775;animation:pulse .8s infinite}
-.save-dot.error{background:#F09595}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-.restore-banner{background:#EAF3DE;border:0.5px solid #C0DD97;border-radius:var(--border-radius-md);padding:10px 14px;margin-bottom:1rem;font-size:13px;color:#27500A;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.empty{text-align:center;padding:3rem;color:var(--color-text-secondary);font-size:13px}
-.info-box{background:var(--color-background-secondary);border-left:3px solid #378ADD;border-radius:0 var(--border-radius-md) var(--border-radius-md) 0;padding:.75rem 1rem;font-size:13px;color:var(--color-text-secondary);margin-bottom:1rem}
-.actions{display:flex;gap:8px;align-items:center;margin-bottom:1rem;flex-wrap:wrap}
-.col-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;max-height:100px;overflow:auto}
-/* MAP */
-#mapContainer{height:560px;border-radius:var(--border-radius-lg);overflow:hidden;border:0.5px solid var(--color-border-tertiary);position:relative}
-.map-controls{display:flex;align-items:center;gap:12px;margin-bottom:1rem;flex-wrap:wrap}
-.map-status{font-size:12px;color:var(--color-text-secondary);font-style:italic}
-.map-legend{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:10px 14px;margin-top:1rem;font-size:12px}
-.map-legend-title{font-weight:500;margin-bottom:8px}
-.legend-items{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
-.legend-item{display:flex;align-items:center;gap:6px}
-.legend-circle{border-radius:50%;background:#185FA5;opacity:.7;display:inline-block;flex-shrink:0}
-.map-table{margin-top:1rem}
-.map-table .tbl-scroll{max-height:280px}
-.geocode-progress{font-size:12px;color:var(--color-text-secondary);margin-top:6px}
-.geocode-bar{height:3px;background:var(--color-background-secondary);border-radius:2px;margin-top:4px;overflow:hidden}
-.geocode-fill{height:100%;background:#185FA5;border-radius:2px;transition:width .3s}
-@media(max-width:800px){.chart-grid{grid-template-columns:1fr}.chart-controls{grid-template-columns:1fr 1fr}}
-</style>
-</head>
+.bc{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;flex-wrap:wrap}
+.bc a{color:var(--bl);cursor:pointer;text-decoration:underline}
+.bc a.cur{color:var(--tx);text-decoration:none;cursor:default;font-weight:500}
+.bc-sep{color:var(--tx3)}
+.drill-hint{font-size:11px;color:var(--tx3);margin-bottom:10px;font-style:italic}
+#mapEl{height:480px;border-radius:var(--rl);border:1px solid var(--bdr);overflow:hidden}
+.map-legend{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:9px 13px;background:var(--sur);border:1px solid var(--bdr);border-radius:var(--rl);margin-top:10px;font-size:12px}
+.gbar{height:3px;background:var(--bdr);border-radius:2px;margin:5px 0;overflow:hidden}
+.gfill{height:100%;background:var(--bl);border-radius:2px;transition:width .3s}
+.empty{text-align:center;padding:48px;color:var(--tx3);font-size:13px}
+.filter-bar{display:flex;align-items:center;gap:10px;padding:8px 20px;background:var(--sur);border-bottom:1px solid var(--bdr);flex-shrink:0;flex-wrap:wrap}
+.filter-bar-label{font-size:12px;font-weight:600;color:var(--tx2);white-space:nowrap}
+.filter-chips{display:flex;flex-wrap:wrap;gap:5px;flex:1}
+.filter-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:500;background:var(--bll);color:var(--bl);border:1px solid var(--blm);cursor:pointer;transition:background .1s}
+.filter-chip:hover{background:#D8E6F8}
+.filter-chip.active{background:var(--bl);color:#fff;border-color:var(--bl)}
+.filter-count{font-size:11px;color:var(--tx3);white-space:nowrap}
+@media(max-width:700px){.ch-grid{grid-template-columns:1fr}.pv-builder{grid-template-columns:1fr}}
+</style></head>
 <body>
-<div class="app">
-
-<div class="status-bar" id="statusBar" style="display:none">
-  <div style="display:flex;align-items:center"><span class="save-dot" id="saveDot"></span><span id="saveMsg"></span></div>
-  <button class="btn sm danger" onclick="clearSavedData()">Effacer les données sauvegardées</button>
+<div class="shell">
+<div class="topbar">
+  <div class="topbar-title">Analyse des Ordres de Mission</div>
+  <span class="tb-badge" id="topBadge">Chargement…</span>
+  <span class="save-status" id="saveStatus" title="Où sont conservés vos réglages (filtres, TCD, graphiques, onglet)">Réglages : —</span>
+  <span id="lastUpdate" style="margin-left:auto;font-size:11px;color:var(--tx3)"></span>
 </div>
-<div class="restore-banner" id="restoreBanner" style="display:none">
-  <span id="restoreMsg"></span>
-  <div style="display:flex;gap:8px"><button class="btn sm primary" onclick="restoreData()">Restaurer</button><button class="btn sm" onclick="dismissRestore()">Ignorer</button></div>
+<div class="tabs-bar">
+  <div class="tab active" onclick="go('overview')">Vue d'ensemble</div>
+  <div class="tab" onclick="go('table')">Table</div>
+  <div class="tab" onclick="go('pivot')">TCD</div>
+  <div class="tab" onclick="go('charts')">Graphiques</div>
+  <div class="tab" onclick="go('map');initMap()">Carte</div>
 </div>
-
-<div class="tabs">
-  <div class="tab active" onclick="switchTab('import')">① Import</div>
-  <div class="tab" onclick="switchTab('edit')">② Table modifiée</div>
-  <div class="tab" onclick="switchTab('pivot')">③ TCD</div>
-  <div class="tab" onclick="switchTab('charts')">④ Graphiques</div>
-  <div class="tab" onclick="switchTab('map');initMap()">⑤ Carte</div>
+<div class="filter-bar" id="filterBar" style="display:none">
+  <span class="filter-bar-label">Orga :</span>
+  <div class="filter-chips" id="filterChips"></div>
+  <button class="btn sm" onclick="filterSelectAll()" style="white-space:nowrap">Tout sélectionner</button>
+  <button class="btn sm" onclick="filterClearAll()" style="white-space:nowrap">Tout effacer</button>
+  <span class="filter-count" id="filterCount"></span>
 </div>
+<div class="content">
+  <div class="loading" id="loadingEl"><div class="spinner"></div><div>Connexion à Grist…</div></div>
 
-<!-- TAB 1 -->
-<div class="panel active" id="panel-import">
-  <div class="card">
-    <div class="drop-zone" id="dz" onclick="document.getElementById('fi').click()">
-      <input type="file" id="fi" accept=".xlsx,.xls,.csv">
-      <div style="font-size:32px;margin-bottom:10px">📊</div>
-      <div style="font-size:16px;font-weight:500;margin-bottom:6px">Charger votre fichier Excel</div>
-      <div style="font-size:13px;color:var(--color-text-secondary)">Glissez-déposez ou cliquez — .xlsx .xls .csv</div>
-    </div>
-    <div style="font-size:13px;color:var(--color-text-secondary);margin-top:8px;text-align:center" id="status"></div>
-  </div>
-  <div class="card" id="previewCard" style="display:none">
-    <div style="margin-bottom:10px;display:flex;align-items:center;gap:10px"><b id="fileName"></b><span id="fileInfo" class="badge badge-info"></span></div>
-    <div style="font-size:13px;color:var(--color-text-secondary);margin-bottom:6px">Colonnes (barrées = supprimées) :</div>
-    <div class="col-chips" id="colChips"></div>
-    <div style="margin-top:1rem">
-      <div class="tbl-outer"><div class="tbl-scroll" id="previewWrap"></div></div>
-      <div style="font-size:11px;color:var(--color-text-secondary);margin-top:4px">Aperçu 50 premières lignes</div>
-    </div>
-    <div class="actions" style="margin-top:1rem">
-      <button class="btn primary" onclick="applyAndCopy()">Copier &amp; supprimer les colonnes →</button>
-      <span id="importMsg" style="font-size:13px;color:#3B6D11"></span>
+  <div class="panel" id="panel-overview">
+    <div class="stats-grid" id="statsGrid"></div>
+    <div class="card"><div class="card-title">Aperçu — 20 premières lignes</div>
+      <div class="tbl-wrap"><div style="max-height:320px;overflow:auto"><table id="ovTable"></table></div></div>
     </div>
   </div>
-</div>
 
-<!-- TAB 2 -->
-<div class="panel" id="panel-edit">
-  <div id="editEmpty" class="empty">Chargez d'abord un fichier dans l'onglet Import</div>
-  <div id="editContent" style="display:none">
-    <div class="stats" id="editStats"></div>
-    <div class="info-box" id="editInfo"></div>
-    <div class="actions"><button class="btn" onclick="exportTable()">⬇ Exporter (.xlsx)</button></div>
-    <div class="tbl-outer">
-      <div class="tbl-scroll" id="editWrap"></div>
-      <div class="pager"><span class="pager-info" id="pagerInfo"></span><button class="btn" id="btnPrev" onclick="changePage(-1)">← Préc.</button><button class="btn" id="btnNext" onclick="changePage(1)">Suiv. →</button></div>
+  <div class="panel" id="panel-table">
+    <div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div><label>Recherche globale</label><input type="text" id="tSearch" placeholder="Mot-clé…" oninput="doFilter();saveState()" style="width:220px"></div>
+      <div><label>Filtrer colonne</label><select id="tColF" onchange="doFilter();saveState()" style="width:200px"><option value="">— toutes —</option></select></div>
+      <div><label>Valeur</label><input type="text" id="tValF" placeholder="…" oninput="doFilter();saveState()" style="width:160px"></div>
+      <span id="tCount" style="font-size:12px;color:var(--tx3);margin-left:auto;margin-top:18px"></span>
+    </div>
+    <div class="tbl-wrap">
+      <div style="max-height:calc(100vh - 270px);overflow:auto"><table id="mainTable"></table></div>
+      <div class="pager"><span class="pager-info" id="tPagerInfo"></span><button class="btn sm" id="tPrev" onclick="tPage(-1)">← Préc.</button><button class="btn sm" id="tNext" onclick="tPage(1)">Suiv. →</button></div>
     </div>
   </div>
-</div>
 
-<!-- TAB 3 -->
-<div class="panel" id="panel-pivot">
-  <div id="pivotEmpty" class="empty">Chargez d'abord un fichier dans l'onglet Import</div>
-  <div id="pivotContent" style="display:none">
+  <div class="panel" id="panel-pivot">
     <div class="card">
-      <div class="pivot-controls">
-        <div><label style="font-size:12px;color:var(--color-text-secondary);display:block;margin-bottom:4px">Lignes</label><select id="pivotRow" onchange="buildPivot();saveSettings()"></select></div>
-        <div><label style="font-size:12px;color:var(--color-text-secondary);display:block;margin-bottom:4px">Colonnes</label><select id="pivotCol" onchange="buildPivot();saveSettings()"></select></div>
-        <div><label style="font-size:12px;color:var(--color-text-secondary);display:block;margin-bottom:4px">Valeur</label><select id="pivotVal" onchange="buildPivot();saveSettings()"></select></div>
-        <div><label style="font-size:12px;color:var(--color-text-secondary);display:block;margin-bottom:4px">Agrégation</label>
-          <select id="pivotAgg" onchange="buildPivot();saveSettings()">
-            <option value="sum">Somme</option><option value="count">Comptage</option><option value="avg">Moyenne</option><option value="min">Min</option><option value="max">Max</option>
-          </select>
-        </div>
-      </div>
-    </div>
-    <div class="tbl-outer"><div class="tbl-scroll" id="pivotWrap"></div></div>
-  </div>
-</div>
+      <div class="card-title">Tableau Croisé Dynamique</div>
 
-<!-- TAB 4 -->
-<div class="panel" id="panel-charts">
-  <div id="chartsEmpty" class="empty">Chargez d'abord un fichier dans l'onglet Import</div>
-  <div id="chartsContent" style="display:none">
-    <div class="card">
-      <div class="chart-controls">
-        <div><label style="font-size:12px;color:var(--color-text-secondary);display:block;margin-bottom:4px">Axe X — Niveau 1</label><select id="chartX" onchange="resetAllDrills();saveSettings()"></select></div>
-        <div><label style="font-size:12px;color:var(--color-text-secondary);display:block;margin-bottom:4px">Axe X — Niveau 2 (drill)</label><select id="chartX2" onchange="resetAllDrills();saveSettings()"></select></div>
-        <div><label style="font-size:12px;color:var(--color-text-secondary);display:block;margin-bottom:4px">Axe Y (valeur)</label><select id="chartY" onchange="resetAllDrills();saveSettings()"></select></div>
-        <div><label style="font-size:12px;color:var(--color-text-secondary);display:block;margin-bottom:4px">Limite barres</label>
-          <select id="chartLimit" onchange="resetAllDrills();saveSettings()">
-            <option value="10">Top 10</option><option value="20">Top 20</option><option value="50">Top 50</option>
-          </select>
-        </div>
+      <div class="pv-presets">
+        <div><label>Vues recommandées</label><select id="pvPreset" onchange="applyPreset(this.value)" style="width:330px"></select></div>
+        <div><label>Mes vues enregistrées</label><select id="pvMyViews" onchange="applyMyView(this.value)" style="width:220px"></select></div>
+        <div><label>Nom de la vue</label><input type="text" id="pvViewName" placeholder="ex : Coûts 2025 par labo" style="width:200px"></div>
+        <button class="btn sm primary" onclick="saveMyView()">Enregistrer la vue</button>
+        <button class="btn sm" onclick="deleteMyView()">Supprimer</button>
       </div>
-    </div>
-    <div class="breadcrumb" id="breadcrumb"></div>
-    <div class="drill-hint" id="drillHint">Cliquez sur une barre ou portion pour descendre dans le détail.</div>
-    <div class="chart-grid">
-      <div class="chart-card" id="card-bar"><div class="chart-card-title"><span>Barres verticales</span><button class="btn sm" id="back-bar" onclick="drillUp()" style="display:none">↑ Remonter</button></div><canvas id="chartBar"></canvas></div>
-      <div class="chart-card" id="card-pie"><div class="chart-card-title"><span>Secteurs (donut)</span><button class="btn sm" id="back-pie" onclick="drillUp()" style="display:none">↑ Remonter</button></div><canvas id="chartPie"></canvas></div>
-      <div class="chart-card" id="card-line"><div class="chart-card-title"><span>Lignes</span><button class="btn sm" id="back-line" onclick="drillUp()" style="display:none">↑ Remonter</button></div><canvas id="chartLine"></canvas></div>
-      <div class="chart-card" id="card-hbar"><div class="chart-card-title"><span>Barres horizontales</span><button class="btn sm" id="back-hbar" onclick="drillUp()" style="display:none">↑ Remonter</button></div><canvas id="chartHBar"></canvas></div>
-    </div>
-    <div class="drill-panel" id="drillPanel">
-      <div class="col-picker">
-        <div class="col-picker-title">
-          <span>Colonnes affichées</span>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="btn sm" onclick="setColMode('key')">Colonnes clés</button>
-            <button class="btn sm" onclick="setColMode('all')">Toutes</button>
-            <button class="btn sm" onclick="setColMode('custom')">Personnalisé</button>
+      <div class="pv-preset-desc" id="pvPresetDesc"></div>
+
+      <p style="font-size:12px;color:var(--tx2);margin-bottom:12px">Champs <span style="color:var(--bl);font-weight:600;background:var(--bll);padding:1px 6px;border-radius:4px">en bleu</span> = montants, <span style="color:var(--gn);font-weight:600;background:var(--gnl);padding:1px 6px;border-radius:4px">en vert</span> = compteurs, <i>ƒ</i> = champ calculé par le widget. Cliquez sur un champ pour l'ajouter (catégorie → Lignes, montant → Valeur).</p>
+      <div class="pv-builder">
+        <div class="pv-fields"><div class="pv-fields-title">Champs disponibles</div><div class="field-list" id="fieldList"></div></div>
+        <div class="pv-zones">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="pv-zone">
+              <div class="pv-zone-title">↕ Lignes</div>
+              <div class="pv-zone-desc">Ex : Orga, Statut OM, Destination, Mois depart…</div>
+              <div class="zone-chips" id="zRows"></div>
+              <select id="selR" onchange="addZone('r')" style="margin-top:7px;width:100%"><option value="">+ Ajouter un champ</option></select>
+            </div>
+            <div class="pv-zone">
+              <div class="pv-zone-title">↔ Colonnes</div>
+              <div class="pv-zone-desc">Peu de valeurs distinctes : Type resa, Type OM, Mois depart…</div>
+              <div class="zone-chips" id="zCols"></div>
+              <select id="selC" onchange="addZone('c')" style="margin-top:7px;width:100%"><option value="">+ Ajouter un champ</option></select>
+            </div>
+          </div>
+          <div class="pv-zone">
+            <div class="pv-zone-title">∑ Valeur à calculer <span style="font-weight:400;text-transform:none;font-size:10px">(1 seule — remplace la précédente)</span></div>
+            <div class="pv-zone-desc">Cout total (train + avion + location + hébergement), Total hebergement, Montant avance… ou Comptage</div>
+            <div class="zone-chips" id="zVals"></div>
+            <select id="selV" onchange="addZone('v')" style="margin-top:7px;width:280px"><option value="">+ Ajouter une valeur</option></select>
           </div>
         </div>
-        <div class="col-picker-grid" id="colPickerGrid"></div>
       </div>
-      <div class="drill-header">
-        <div class="drill-title" id="drillTitle"></div>
-        <button class="btn sm" onclick="exportDrill()">⬇ Exporter ces lignes</button>
-      </div>
-      <div class="tbl-outer">
-        <div class="tbl-scroll" id="drillWrap"></div>
-        <div class="pager"><span class="pager-info" id="drillPagerInfo"></span><button class="btn" id="drillPrev" onclick="changeDrillPage(-1)">← Préc.</button><button class="btn" id="drillNext" onclick="changeDrillPage(1)">Suiv. →</button></div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- TAB 5 : CARTE -->
-<div class="panel" id="panel-map">
-  <div id="mapEmpty" class="empty">Chargez d'abord un fichier dans l'onglet Import</div>
-  <div id="mapContent" style="display:none">
-    <div class="card" style="padding:1rem">
-      <div class="map-controls">
-        <div>
-          <label style="font-size:12px;color:var(--color-text-secondary);display:block;margin-bottom:4px">Colonne destination</label>
-          <select id="mapColSelect" onchange="reloadMap()" style="width:260px"></select>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div><label>Agrégation</label>
+          <select id="pvAgg" onchange="buildPivot()">
+            <option value="sum">Somme</option>
+            <option value="count">Comptage (nb de lignes)</option>
+            <option value="avg">Moyenne</option>
+            <option value="avgnz">Moyenne hors zéros</option>
+            <option value="min">Minimum</option>
+            <option value="max">Maximum</option>
+          </select>
         </div>
-        <button class="btn primary" onclick="reloadMap()" style="margin-top:18px">Actualiser la carte</button>
-        <div id="geocodeProgress" class="geocode-progress" style="margin-top:18px"></div>
+        <div><label>Afficher</label>
+          <select id="pvDisp" onchange="buildPivot()">
+            <option value="val">Valeurs</option>
+            <option value="pctTot">% du total général</option>
+            <option value="pctRow">% de la ligne</option>
+            <option value="pctCol">% de la colonne</option>
+          </select>
+        </div>
+        <div><label>Heatmap</label>
+          <select id="pvHeat" onchange="buildPivot()">
+            <option value="row">Par ligne</option>
+            <option value="col">Par colonne</option>
+            <option value="all">Globale</option>
+            <option value="none">Aucune</option>
+          </select>
+        </div>
+        <button class="btn sm" onclick="resetPivot()" style="margin-top:18px">Réinitialiser</button>
       </div>
-      <div class="geocode-bar"><div class="geocode-fill" id="geocodeFill" style="width:0%"></div></div>
     </div>
-    <div id="mapContainer"></div>
-    <div class="map-legend" id="mapLegend" style="display:none">
-      <div class="map-legend-title">Légende — taille proportionnelle au nombre de missions</div>
-      <div class="legend-items" id="legendItems"></div>
+    <div id="pvResult"></div>
+  </div>
+
+  <div class="panel" id="panel-charts">
+    <div class="card">
+      <div class="ch-controls">
+        <div><label>Axe X — Niveau 1</label><select id="cX" onchange="resetDrills()"></select></div>
+        <div><label>Axe X — Niveau 2 (drill)</label><select id="cX2" onchange="resetDrills()"></select></div>
+        <div><label>Axe Y (montant)</label><select id="cY" onchange="resetDrills()"></select></div>
+        <div><label>Limite</label><select id="cLim" onchange="resetDrills()"><option value="10">Top 10</option><option value="20">Top 20</option><option value="50">Top 50</option></select></div>
+      </div>
     </div>
-    <div class="map-table" id="mapTableWrap" style="display:none">
-      <div style="font-size:13px;font-weight:500;margin-bottom:8px">Détail par destination</div>
-      <div class="tbl-outer"><div class="tbl-scroll" id="mapTableBody"></div></div>
+    <div class="bc" id="bc"></div>
+    <div class="drill-hint" id="dHint"></div>
+    <div class="ch-grid">
+      <div class="ch-card" id="cc-bar"><div class="ch-hd"><span class="ch-title">Barres verticales</span><button class="btn sm" id="bk-bar" onclick="drillUp()" style="display:none">↑ Remonter</button></div><canvas id="cBar"></canvas></div>
+      <div class="ch-card" id="cc-pie"><div class="ch-hd"><span class="ch-title">Donut</span><button class="btn sm" id="bk-pie" onclick="drillUp()" style="display:none">↑ Remonter</button></div><canvas id="cPie"></canvas></div>
+      <div class="ch-card" id="cc-line"><div class="ch-hd"><span class="ch-title">Lignes</span><button class="btn sm" id="bk-line" onclick="drillUp()" style="display:none">↑ Remonter</button></div><canvas id="cLine"></canvas></div>
+      <div class="ch-card" id="cc-hbar"><div class="ch-hd"><span class="ch-title">Barres horizontales</span><button class="btn sm" id="bk-hbar" onclick="drillUp()" style="display:none">↑ Remonter</button></div><canvas id="cHBar"></canvas></div>
+    </div>
+    <div id="drillPanel" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div id="drillTitle" style="font-size:13px;font-weight:600"></div>
+        <button class="btn sm" onclick="exportDrill()">⬇ CSV</button>
+      </div>
+      <div class="tbl-wrap"><div style="max-height:280px;overflow:auto"><table id="drillTable"></table></div>
+        <div class="pager"><span class="pager-info" id="dPagerInfo"></span><button class="btn sm" id="dPrev" onclick="dPage(-1)">←</button><button class="btn sm" id="dNext" onclick="dPage(1)">→</button></div>
+      </div>
     </div>
   </div>
-</div>
 
-</div>
+  <div class="panel" id="panel-map">
+    <div class="card" style="padding:10px 14px">
+      <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
+        <div><label>Colonne destination</label><select id="mapCol" style="width:260px" onchange="saveState()"></select></div>
+        <button class="btn primary sm" onclick="reloadMap()">Actualiser</button>
+        <button class="btn sm" onclick="clearGeoCache()" title="Vide le cache des coordonnées (à faire si une ville est mal placée)">Vider le cache géo</button>
+        <span id="geoStatus" style="font-size:12px;color:var(--tx3)"></span>
+      </div>
+      <div class="gbar"><div class="gfill" id="gFill" style="width:0%"></div></div>
+    </div>
+    <div id="mapEl"></div>
+    <div class="map-legend" id="mapLegend" style="display:none"></div>
+    <div id="mapTblWrap" style="display:none;margin-top:14px">
+      <div class="card-title" style="margin-bottom:8px">Détail par destination</div>
+      <div class="tbl-wrap"><div style="max-height:240px;overflow:auto"><table id="mapTable"></table></div></div>
+    </div>
+  </div>
+</div></div>
+
 <script>
-const COLS_TO_DELETE=['C','D','E','N','AI'];
-const PAGE_SIZE=50;
-const KEY_WORDS=['no ','nom','matricule','date','objet','statut','type','total','montant','orga','destinat'];
-const STORAGE_KEY='grist_data2',SETTINGS_KEY='grist_settings2';
-const GEO_CACHE_KEY='grist_geocache';
+// ══════════════════════════════════════════════════════
+// CLASSIFICATION DES COLONNES (noms Grist exacts)
+// ══════════════════════════════════════════════════════
+const MONTANT_KEYS = new Set([
+  'Montant_avance','Total_IJ_non_degreves','Frais_prev_saisies',
+  'Total_train','Total_avion','Total_location','Total_hebergement',
+  'Cout_total',                       // ƒ calculé par le widget
+]);
+// Identifiants techniques : ni catégorie, ni valeur
+const EXCLU_KEYS = new Set(['No_OM']);
+// Compteurs : utilisables en Valeurs, pas en Lignes/Colonnes
+const COMPTEUR_KEYS = new Set([
+  'Trajets_train','Trajets_avion','Locations_voiture','Nombre_de_nuit',
+  'Duree_jours',                      // ƒ calculé par le widget
+]);
+// Texte libre / codes quasi uniques : inutiles en Lignes/Colonnes (1 ligne par valeur)
+const TEXTE_LIBRE_KEYS = new Set(['Objet_OM','Remarque','Matricule','No_cde_SIFAC','No_rc_SIFAC']);
+// Colonnes date brutes : on passe par Mois_depart / Annee_depart à la place
+const DATE_RE = /(^|_)(date|dte)(_|$)|realise/i;
+// Catégories à trier dans l'ordre naturel (chronologique) plutôt que par montant
+const ORDERED_KEYS = new Set(['Mois_depart','Annee_depart']);
 
-let rawHeaders=[],rawRows=[],modHeaders=[],modRows=[],currentPage=0;
-let chartObjs={bar:null,pie:null,line:null,hbar:null};
-let drillLevel=0,drillFilter1=null,drillFilter2=null,drillRows=[],drillPage=0;
-let visibleColIdx=[];
-let saveTimer=null;
-let leafletMap=null,mapInitialized=false,mapMarkers=[];
-let geoCache={};
-const PAL=['#185FA5','#1D9E75','#D85A30','#BA7517','#D4537E','#639922','#7F77DD','#5DCAA5','#F0997B','#AFA9EC'];
+let DERIVED = new Set();  // colonnes réellement créées par le widget
 
-// ── UTILS ──
-function idxToLetter(i){let l='',n=i+1;while(n>0){l=String.fromCharCode(65+(n-1)%26)+l;n=Math.floor((n-1)/26);}return l;}
-function switchTab(t){document.querySelectorAll('.tab,.panel').forEach(e=>e.classList.remove('active'));document.querySelector(`.tab[onclick*="'${t}'"]`).classList.add('active');document.getElementById('panel-'+t).classList.add('active');}
-function setStatus(msg){document.getElementById('status').textContent=msg;}
-function getCtrl(){return{xI:+document.getElementById('chartX').value,x2I:+document.getElementById('chartX2').value,yI:+document.getElementById('chartY').value,limit:+document.getElementById('chartLimit').value};}
+function isNum(idx)      { return MONTANT_KEYS.has(H[idx]); }
+function isCompteur(idx) { return COMPTEUR_KEYS.has(H[idx]); }
+function isExclu(idx)    { return EXCLU_KEYS.has(H[idx]); }
+function isDateCol(idx)  { return DATE_RE.test(H[idx]) && !ORDERED_KEYS.has(H[idx]); }
+function isCat(idx)      { return !isNum(idx)&&!isCompteur(idx)&&!isExclu(idx)&&!TEXTE_LIBRE_KEYS.has(H[idx])&&!isDateCol(idx); }
 
-// ── STORAGE ──
-async function saveData(){
-  setSaveDot('saving','Sauvegarde…');
-  try{
-    const payload={fileName:document.getElementById('fileName').textContent,modHeaders,modRows,savedAt:new Date().toISOString()};
-    const json=JSON.stringify(payload);
-    const cs=4*1024*1024,chunks=Math.ceil(json.length/cs);
-    await window.storage.set(STORAGE_KEY+'_meta',JSON.stringify({chunks,savedAt:payload.savedAt,fileName:payload.fileName,rows:modRows.length,cols:modHeaders.length}));
-    for(let i=0;i<chunks;i++)await window.storage.set(STORAGE_KEY+'_chunk_'+i,json.slice(i*cs,(i+1)*cs));
-    setSaveDot('ok','Sauvegardé — '+new Date().toLocaleTimeString('fr-FR'));
-    document.getElementById('statusBar').style.display='flex';
-  }catch(e){setSaveDot('error','Erreur : '+e.message);}
-}
-async function saveSettings(){
-  try{
-    const s={pivotRow:document.getElementById('pivotRow').value,pivotCol:document.getElementById('pivotCol').value,pivotVal:document.getElementById('pivotVal').value,pivotAgg:document.getElementById('pivotAgg').value,chartX:document.getElementById('chartX').value,chartX2:document.getElementById('chartX2').value,chartY:document.getElementById('chartY').value,chartLimit:document.getElementById('chartLimit').value,visibleColIdx,mapCol:document.getElementById('mapColSelect').value};
-    await window.storage.set(SETTINGS_KEY,JSON.stringify(s));
-  }catch(e){}
-}
-async function loadSaved(){
-  // Charger le cache géo
-  try{const r=await window.storage.get(GEO_CACHE_KEY);if(r)geoCache=JSON.parse(r.value);}catch(e){}
-  try{
-    const r=await window.storage.get(STORAGE_KEY+'_meta');if(!r)return;
-    const meta=JSON.parse(r.value);
-    const d=new Date(meta.savedAt);
-    document.getElementById('restoreMsg').textContent=`Données du ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR')} — ${meta.fileName} (${(+meta.rows).toLocaleString('fr-FR')} lignes, ${meta.cols} colonnes)`;
-    document.getElementById('restoreBanner').style.display='flex';
-  }catch(e){}
-}
-async function restoreData(){
-  document.getElementById('restoreBanner').style.display='none';
-  setSaveDot('saving','Restauration…');document.getElementById('statusBar').style.display='flex';
-  try{
-    const metaRes=await window.storage.get(STORAGE_KEY+'_meta');
-    const meta=JSON.parse(metaRes.value);
-    let json='';for(let i=0;i<meta.chunks;i++){const r=await window.storage.get(STORAGE_KEY+'_chunk_'+i);json+=r.value;}
-    const payload=JSON.parse(json);
-    modHeaders=payload.modHeaders;modRows=payload.modRows;
-    document.getElementById('fileName').textContent=payload.fileName;
-    document.getElementById('fileInfo').textContent=modHeaders.length+' colonnes · '+modRows.length.toLocaleString('fr-FR')+' lignes';
-    currentPage=0;populateEdited([],true);populateControls();buildColPicker();populateMapControls();
-    await restoreSettings();
-    setSaveDot('ok','Restauré — '+payload.fileName);
-    document.getElementById('importMsg').textContent='✓ Restauré depuis la sauvegarde';
-    document.getElementById('previewCard').style.display='';
-    document.getElementById('colChips').innerHTML='<span class="badge badge-warn">Données restaurées</span>';
-  }catch(e){setSaveDot('error','Erreur restauration : '+e.message);console.error(e);}
-}
-async function restoreSettings(){
-  try{
-    const r=await window.storage.get(SETTINGS_KEY);if(!r)return;
-    const s=JSON.parse(r.value);
-    ['pivotRow','pivotCol','pivotVal','pivotAgg','chartX','chartX2','chartY','chartLimit'].forEach(id=>{const el=document.getElementById(id);if(el&&s[id]!==undefined)el.value=s[id];});
-    if(s.mapCol!==undefined){const el=document.getElementById('mapColSelect');if(el)el.value=s.mapCol;}
-    if(s.visibleColIdx&&s.visibleColIdx.length){visibleColIdx=s.visibleColIdx;document.querySelectorAll('#colPickerGrid input[type=checkbox]').forEach(cb=>{cb.checked=visibleColIdx.includes(+cb.value);});}
-    buildPivot();resetAllDrills();
-  }catch(e){}
-}
-function dismissRestore(){document.getElementById('restoreBanner').style.display='none';}
-async function clearSavedData(){
-  if(!confirm('Effacer toutes les données sauvegardées ?'))return;
-  try{
-    const r=await window.storage.get(STORAGE_KEY+'_meta');
-    if(r){const meta=JSON.parse(r.value);for(let i=0;i<meta.chunks;i++)await window.storage.delete(STORAGE_KEY+'_chunk_'+i);await window.storage.delete(STORAGE_KEY+'_meta');}
-    await window.storage.delete(SETTINGS_KEY);
-    await window.storage.delete(GEO_CACHE_KEY);
-    setSaveDot('ok','Données effacées');setTimeout(()=>document.getElementById('statusBar').style.display='none',2000);
-  }catch(e){}
-}
-function setSaveDot(state,msg){const dot=document.getElementById('saveDot');dot.className='save-dot'+(state==='saving'?' saving':state==='error'?' error':'');document.getElementById('saveMsg').textContent=msg;}
-function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(saveData,1500);}
+function lbl(key){ return String(key).replace(/_/g,' '); }
+function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function $(id){ return document.getElementById(id); }
 
-// ── FILE LOAD ──
-const dz=document.getElementById('dz');
-dz.addEventListener('dragover',e=>e.preventDefault());
-dz.addEventListener('drop',e=>{e.preventDefault();handleFile(e.dataTransfer.files[0]);});
-document.getElementById('fi').addEventListener('change',e=>handleFile(e.target.files[0]));
+// ── STATE ──
+let H=[], R=[], FR=[], SR=[];
+let tSortCol=-1, tSortDir=1, tCurPage=0;
+const PS=50;
+let pvR=[], pvC=[], pvV=[], pvSortCol=null, pvSortDir=-1, pvLastCols=[];
+let CO={bar:null,pie:null,line:null,hbar:null};
+let dLevel=0, dF1=null, dF2=null, dRows=[], dCurPage=0;
+let leafMap=null, mapReady=false, mapMk=[], mapRun=0;
+let curTab='overview';
+const PAL=['#1B4FBF','#1A7A4A','#B85C00','#8B2AB5','#B52626','#0D7A8C','#6D4C1F','#1A5F7A','#7A5C00','#4A1FA0'];
 
-function handleFile(file){
-  if(!file)return;setStatus('Lecture en cours…');
-  const reader=new FileReader();
-  reader.onload=ev=>{setStatus('Analyse…');setTimeout(()=>{
-    try{
-      const wb=XLSX.read(ev.target.result,{type:'array',cellDates:false,sheetStubs:true});
-      const ws=wb.Sheets[wb.SheetNames[0]];
-      const ck=Object.keys(ws).filter(k=>!k.startsWith('!'));
-      let minR=Infinity,maxR=-Infinity,minC=Infinity,maxC=-Infinity;
-      ck.forEach(k=>{try{const d=XLSX.utils.decode_cell(k);if(d.r<minR)minR=d.r;if(d.r>maxR)maxR=d.r;if(d.c<minC)minC=d.c;if(d.c>maxC)maxC=d.c;}catch(e){}});
-      ws['!ref']=XLSX.utils.encode_range({s:{r:minR,c:minC},e:{r:maxR,c:maxC}});
-      const all=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
-      rawHeaders=all[0].map((h,i)=>h!==''?String(h):idxToLetter(i));
-      rawRows=all.slice(1).filter(r=>r.some(c=>c!==''&&c!==null&&c!==undefined));
-      setStatus('✓ '+rawRows.length.toLocaleString('fr-FR')+' lignes chargées');
-      showPreview(file.name);
-    }catch(err){setStatus('Erreur : '+err.message);}
-  },30);};
-  reader.readAsArrayBuffer(file);
+let orgaValues=[], orgaSelected=new Set(), RFiltered=[];
+
+// ══════════════════════════════════════════════════════
+// PERSISTANCE DES RÉGLAGES
+// 1) Options du widget Grist (stockées dans le document, partagées)
+// 2) localStorage du navigateur (secours, par utilisateur)
+// On conserve des NOMS de colonnes (pas des index, qui changent).
+// ══════════════════════════════════════════════════════
+const LS_KEY='omWidget.state.v1', GEO_KEY='omWidget.geocache.v1';
+let gristMode=false, booted=false, restoring=false, optionsReceived=false;
+let gristState=null, pendingRecords=null, lastSavedTs=0, lastAppliedTs=0, saveTimer=null;
+let customViews=[];
+
+function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; } }
+
+function colName(i){ return (Number.isInteger(i)&&i>=0&&i<H.length)?H[i]:null; }
+function selCol(id){ const v=$(id).value; return v===''?null:colName(+v); }
+function zoneKey(x){ return x.idx==='_count'?'_count':H[+x.idx]; }
+
+function currentPivot(){
+  return { r:pvR.map(zoneKey), c:pvC.map(zoneKey), v:pvV[0]?zoneKey(pvV[0]):null,
+    agg:$('pvAgg').value, heat:$('pvHeat').value, disp:$('pvDisp').value,
+    sortCol:pvSortCol, sortDir:pvSortDir };
+}
+function collectState(){
+  return {
+    v:1, tab:curTab,
+    orgaExcl: orgaValues.filter(v=>!orgaSelected.has(v)),
+    table:{ sortCol:colName(tSortCol), sortDir:tSortDir, q:$('tSearch').value, col:selCol('tColF'), val:$('tValF').value },
+    pivot: currentPivot(),
+    charts:{ x:selCol('cX'), x2:selCol('cX2'), y:selCol('cY'), lim:$('cLim').value },
+    map:{ col:selCol('mapCol') },
+    views: customViews,
+  };
+}
+function pickInitialState(){
+  const a=gristState, b=lsGet(LS_KEY);
+  if(a&&b) return (a.ts||0)>=(b.ts||0)?a:b;
+  return a||b||null;
+}
+function setSaveStatus(kind){
+  const el=$('saveStatus');
+  if(kind==='grist'){ el.className='save-status ok'; el.textContent='Réglages enregistrés dans le document'; }
+  else if(kind==='local'){ el.className='save-status local'; el.textContent='Réglages enregistrés dans ce navigateur'; el.title='Grist a refusé l\'enregistrement (droits en lecture seule ?) : les réglages sont gardés dans ce navigateur uniquement.'; }
+  else if(kind==='none'){ el.className='save-status'; el.textContent='Réglages non enregistrés'; }
+}
+function saveState(){
+  if(restoring||!booted) return;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{
+    const s=collectState(); s.ts=Date.now(); lastSavedTs=s.ts;
+    const okLocal=lsSet(LS_KEY,s);
+    if(gristMode&&typeof grist!=='undefined'&&grist.setOption){
+      grist.setOption('state',s).then(()=>setSaveStatus('grist')).catch(()=>setSaveStatus(okLocal?'local':'none'));
+    } else setSaveStatus(okLocal?'local':'none');
+  },500);
 }
 
-function showPreview(name){
-  document.getElementById('fileName').textContent=name;
-  document.getElementById('fileInfo').textContent=rawHeaders.length+' colonnes · '+rawRows.length.toLocaleString('fr-FR')+' lignes';
-  const chips=document.getElementById('colChips');chips.innerHTML='';
-  rawHeaders.forEach((h,i)=>{const l=idxToLetter(i);const isDel=COLS_TO_DELETE.includes(l);const b=document.createElement('span');b.className='badge '+(isDel?'badge-del':'badge-info');b.textContent=l+': '+(h.length>14?h.slice(0,14)+'…':h);chips.appendChild(b);});
-  renderTable(document.getElementById('previewWrap'),rawHeaders,rawRows.slice(0,50),true);
-  document.getElementById('previewCard').style.display='';
+// ══════════════════════════════════════════════════════
+// DATES & COLONNES CALCULÉES
+// ══════════════════════════════════════════════════════
+function toDate(v){
+  if(v===null||v===undefined||v==='') return null;
+  if(v instanceof Date) return isNaN(v)?null:v;
+  if(typeof v==='number') return new Date(v<1e11?v*1000:v);   // Grist : secondes
+  const s=String(v).trim();
+  const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if(m) return new Date(+m[3],+m[2]-1,+m[1]);
+  const d=new Date(s); return isNaN(d)?null:d;
+}
+function num(v){
+  if(typeof v==='number') return isNaN(v)?null:v;
+  if(v===null||v===undefined||v==='') return null;
+  const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));
+  return isNaN(n)?null:n;
+}
+function enrich(){
+  DERIVED=new Set();
+  const ix=n=>H.indexOf(n);
+  const add=(name,fn)=>{ if(H.includes(name)) return; H.push(name); DERIVED.add(name); R.forEach(r=>r.push(fn(r))); };
+  const iDep=ix('Date_depart'), iFin=ix('Date_fin');
+  const costIdx=['Total_train','Total_avion','Total_location','Total_hebergement'].map(ix).filter(i=>i>=0);
+  if(iDep>=0){
+    add('Mois_depart', r=>{const d=toDate(r[iDep]); return d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):'';});
+    add('Annee_depart',r=>{const d=toDate(r[iDep]); return d?String(d.getFullYear()):'';});
+    if(iFin>=0) add('Duree_jours',r=>{
+      const a=toDate(r[iDep]),b=toDate(r[iFin]); if(!a||!b) return '';
+      const da=Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()), db=Date.UTC(b.getFullYear(),b.getMonth(),b.getDate());
+      return Math.max(1,Math.round((db-da)/864e5)+1);
+    });
+  }
+  if(costIdx.length) add('Cout_total',r=>Math.round(costIdx.reduce((s,i)=>s+(num(r[i])||0),0)*100)/100);
+}
+function fmtByCol(v,i){
+  if(v===''||v===null||v===undefined) return '';
+  if(isDateCol(i)||v instanceof Date){ const d=toDate(v); return d?d.toLocaleDateString('fr-FR'):v; }
+  return v;
 }
 
-function renderTable(container,hdrs,rows,markDel,colIdx){
-  const delSet=new Set();if(markDel)hdrs.forEach((_,i)=>{if(COLS_TO_DELETE.includes(idxToLetter(i)))delSet.add(i);});
-  const show=colIdx||hdrs.map((_,i)=>i);
-  let h='<table><thead><tr>';show.forEach(i=>{h+=`<th${delSet.has(i)?' class="deleted"':''}>${hdrs[i]}</th>`;});h+='</tr></thead><tbody>';
-  rows.forEach(r=>{h+='<tr>';show.forEach(i=>{const v=r[i]!==undefined&&r[i]!==null?r[i]:'';h+=`<td title="${String(v).replace(/"/g,'')}">${v}</td>`;});h+='</tr>';});
-  h+='</tbody></table>';container.innerHTML=h;
+// ══════════════════════════════════════════════════════
+// FILTRE GLOBAL ORGA
+// ══════════════════════════════════════════════════════
+function buildFilterBar(excl){
+  const orgaIdx=H.indexOf('Orga');
+  if(orgaIdx<0){ orgaValues=[]; RFiltered=[...R]; $('filterBar').style.display='none'; return; }
+  orgaValues=[...new Set(R.map(r=>String(r[orgaIdx]||'').trim()))].filter(Boolean).sort();
+  const ex=new Set(excl||[]);
+  orgaSelected=new Set(orgaValues.filter(v=>!ex.has(v)));  // les nouvelles Orga sont incluses d'office
+  $('filterBar').style.display='flex';
+  renderFilterChips();
+  applyOrgaFilter();
+}
+function renderFilterChips(){
+  const c=$('filterChips'); c.innerHTML='';
+  orgaValues.forEach(v=>{
+    const chip=document.createElement('span');
+    chip.className='filter-chip'+(orgaSelected.has(v)?' active':'');
+    chip.textContent=v;
+    chip.addEventListener('click',()=>toggleOrga(v));
+    c.appendChild(chip);
+  });
+  updateFilterCount();
+}
+function toggleOrga(v){ orgaSelected.has(v)?orgaSelected.delete(v):orgaSelected.add(v); renderFilterChips(); applyOrgaFilter(); refreshAllTabs(); }
+function filterSelectAll(){ orgaSelected=new Set(orgaValues); renderFilterChips(); applyOrgaFilter(); refreshAllTabs(); }
+function filterClearAll(){ orgaSelected=new Set(); renderFilterChips(); applyOrgaFilter(); refreshAllTabs(); }
+function applyOrgaFilter(){
+  const orgaIdx=H.indexOf('Orga');
+  if(orgaIdx<0||orgaSelected.size===orgaValues.length) RFiltered=[...R];
+  else if(orgaSelected.size===0) RFiltered=[];
+  else RFiltered=R.filter(r=>orgaSelected.has(String(r[orgaIdx]||'').trim()));
+  updateFilterCount();
+}
+function updateFilterCount(){
+  const el=$('filterCount'), total=R.length, f=RFiltered.length;
+  if(f===total){ el.textContent=total.toLocaleString('fr-FR')+' enregistrements'; el.style.color=''; el.style.fontWeight=''; }
+  else { el.textContent=f.toLocaleString('fr-FR')+' / '+total.toLocaleString('fr-FR')+' enregistrements'; el.style.color='var(--bl)'; el.style.fontWeight='600'; }
+}
+function refreshAllTabs(){
+  buildOverview();
+  doFilter();
+  buildPivot();
+  resetDrills();
+  saveState();
 }
 
-function applyAndCopy(){
-  const delIdx=new Set();rawHeaders.forEach((_,i)=>{if(COLS_TO_DELETE.includes(idxToLetter(i)))delIdx.add(i);});
-  modHeaders=rawHeaders.filter((_,i)=>!delIdx.has(i));
-  modRows=rawRows.map(r=>{const out=[];for(let i=0;i<rawHeaders.length;i++){if(!delIdx.has(i))out.push(r[i]!==undefined?r[i]:'');}return out;});
-  const del=[...delIdx].map(i=>idxToLetter(i));
-  document.getElementById('importMsg').textContent='✓ '+modHeaders.length+' colonnes · '+modRows.length.toLocaleString('fr-FR')+' lignes copiées';
-  currentPage=0;populateEdited(del);populateControls();buildColPicker();populateMapControls();switchTab('edit');scheduleSave();
-}
-
-function populateEdited(del,fromRestore){
-  document.getElementById('editEmpty').style.display='none';document.getElementById('editContent').style.display='';
-  document.getElementById('editInfo').innerHTML=fromRestore
-    ?'Colonnes restantes : <span class="badge badge-ok">'+modHeaders.length+'</span> &nbsp;|&nbsp; Lignes : <span class="badge badge-info">'+modRows.length.toLocaleString('fr-FR')+'</span> &nbsp;|&nbsp; <span class="badge badge-warn">Restauré</span>'
-    :'Colonnes supprimées : '+del.map(l=>`<span class="badge badge-del">${l}</span>`).join(' ')+' &nbsp;|&nbsp; Colonnes restantes : <span class="badge badge-ok">'+modHeaders.length+'</span> &nbsp;|&nbsp; Lignes : <span class="badge badge-info">'+modRows.length.toLocaleString('fr-FR')+'</span>';
-  document.getElementById('editStats').innerHTML=`<div class="stat"><div class="stat-label">Lignes</div><div class="stat-val">${modRows.length.toLocaleString('fr-FR')}</div></div><div class="stat"><div class="stat-label">Colonnes</div><div class="stat-val">${modHeaders.length}</div></div><div class="stat"><div class="stat-label">Cols supprimées</div><div class="stat-val">${del.length}</div></div><div class="stat"><div class="stat-label">Pages</div><div class="stat-val">${Math.ceil(modRows.length/PAGE_SIZE)}</div></div>`;
-  renderPage();
-}
-function renderPage(){
-  const s=currentPage*PAGE_SIZE,e=Math.min(s+PAGE_SIZE,modRows.length);
-  renderTable(document.getElementById('editWrap'),modHeaders,modRows.slice(s,e),false);
-  const t=Math.ceil(modRows.length/PAGE_SIZE);
-  document.getElementById('pagerInfo').textContent='Lignes '+(s+1).toLocaleString('fr-FR')+'–'+e.toLocaleString('fr-FR')+' sur '+modRows.length.toLocaleString('fr-FR')+' · Page '+(currentPage+1)+'/'+t;
-  document.getElementById('btnPrev').disabled=currentPage===0;document.getElementById('btnNext').disabled=currentPage>=t-1;
-}
-function changePage(dir){currentPage=Math.max(0,Math.min(currentPage+dir,Math.ceil(modRows.length/PAGE_SIZE)-1));renderPage();}
-function exportTable(){const ws=XLSX.utils.aoa_to_sheet([modHeaders,...modRows]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Table modifiée');XLSX.writeFile(wb,'table_modifiee.xlsx');}
-
-// ── COL PICKER ──
-function buildColPicker(){
-  const grid=document.getElementById('colPickerGrid');grid.innerHTML='';
-  modHeaders.forEach((h,i)=>{
-    const label=document.createElement('label');label.className='col-check';
-    const cb=document.createElement('input');cb.type='checkbox';cb.value=i;
-    cb.addEventListener('change',()=>{syncVisibleCols();renderDrillPage();saveSettings();});
-    label.appendChild(cb);label.appendChild(document.createTextNode(h.length>22?h.slice(0,22)+'…':h));
-    grid.appendChild(label);
-  });setColMode('key');
-}
-function setColMode(mode){
-  const cbs=document.querySelectorAll('#colPickerGrid input[type=checkbox]');
-  if(mode==='all'){cbs.forEach(cb=>cb.checked=true);}
-  else if(mode==='key'){cbs.forEach(cb=>{const h=modHeaders[+cb.value].toLowerCase();cb.checked=KEY_WORDS.some(w=>h.includes(w));});const checked=[...cbs].filter(cb=>cb.checked);if(checked.length<3)cbs.forEach((cb,i)=>{if(i<6)cb.checked=true;});}
-  syncVisibleCols();if(drillRows.length>0)renderDrillPage();saveSettings();
-}
-function syncVisibleCols(){
-  visibleColIdx=[...document.querySelectorAll('#colPickerGrid input[type=checkbox]')].filter(cb=>cb.checked).map(cb=>+cb.value);
-  if(!visibleColIdx.length){visibleColIdx=[0];const f=document.querySelector('#colPickerGrid input[type=checkbox]');if(f)f.checked=true;}
-}
-
-// ── PIVOT ──
-function populateControls(){
-  const allOpts=modHeaders.map((h,i)=>`<option value="${i}">${h}</option>`).join('');
-  const sample=modRows.slice(0,50);
-  const numIdx=modHeaders.map((_,i)=>sample.filter(r=>r[i]!==''&&r[i]!==null&&!isNaN(parseFloat(r[i]))).length>sample.length*0.4?i:-1).filter(i=>i>=0);
-  const numOpts=numIdx.length?numIdx.map(i=>`<option value="${i}">${modHeaders[i]}</option>`).join(''):allOpts;
-  ['pivotRow','pivotCol','chartX','chartX2'].forEach(id=>document.getElementById(id).innerHTML=allOpts);
-  ['pivotVal','chartY'].forEach(id=>document.getElementById(id).innerHTML=numOpts);
-  if(modHeaders.length>1){document.getElementById('pivotCol').value='1';document.getElementById('chartX2').value='1';}
-  ['pivotContent','chartsContent'].forEach(id=>document.getElementById(id).style.display='');
-  ['pivotEmpty','chartsEmpty'].forEach(id=>document.getElementById(id).style.display='none');
-  buildPivot();resetAllDrills();
-}
-function aggFn(vals,m){const nums=vals.map(v=>parseFloat(v)).filter(v=>!isNaN(v));if(m==='count')return vals.length;if(!nums.length)return 0;if(m==='sum')return nums.reduce((a,b)=>a+b,0);if(m==='avg')return nums.reduce((a,b)=>a+b,0)/nums.length;if(m==='min')return Math.min(...nums);if(m==='max')return Math.max(...nums);return 0;}
-function fmt(v,m){const n=Number(v);return isNaN(n)?v:m==='avg'?n.toFixed(2):Math.round(n).toLocaleString('fr-FR');}
-function buildPivot(){
-  const rI=+document.getElementById('pivotRow').value,cI=+document.getElementById('pivotCol').value,vI=+document.getElementById('pivotVal').value,m=document.getElementById('pivotAgg').value;
-  const map={},rK=new Set(),cK=new Set();
-  modRows.forEach(r=>{const rv=String(r[rI]??''),cv=String(r[cI]??'');rK.add(rv);cK.add(cv);if(!map[rv])map[rv]={};if(!map[rv][cv])map[rv][cv]=[];map[rv][cv].push(r[vI]??0);});
-  const rA=[...rK].sort().slice(0,30),cA=[...cK].sort().slice(0,15);
-  let h=`<table class="pivot-tbl"><thead><tr><th>${modHeaders[rI]} / ${modHeaders[cI]}</th>`;cA.forEach(c=>h+=`<th>${c}</th>`);h+=`<th class="total">Total</th></tr></thead><tbody>`;
-  const ct={};
-  rA.forEach(rv=>{h+=`<tr><td><b>${rv}</b></td>`;let rt=0;cA.forEach(cv=>{const v=map[rv]?.[cv]?aggFn(map[rv][cv],m):0;rt+=Number(v);ct[cv]=(ct[cv]||0)+Number(v);h+=`<td>${fmt(v,m)}</td>`;});h+=`<td class="total">${fmt(rt,m)}</td></tr>`;});
-  h+=`<tr><td><b>Total</b></td>`;let grand=0;cA.forEach(cv=>{grand+=ct[cv]||0;h+=`<td class="total">${fmt(ct[cv]||0,m)}</td>`;});
-  h+=`<td class="total" style="background:#185FA5;color:#fff">${fmt(grand,m)}</td></tr></tbody></table>`;
-  document.getElementById('pivotWrap').innerHTML=h;
-}
-
-// ── CHARTS + DRILL ──
-function aggregate(rows,gIdx,vIdx,limit){const map={};rows.forEach(r=>{const k=String(r[gIdx]??'(vide)');if(!map[k])map[k]=0;map[k]+=parseFloat(r[vIdx])||0;});return Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,limit);}
-function buildAllCharts(rows,level){
-  const{xI,x2I,yI,limit}=getCtrl();
-  const gIdx=level===0?xI:x2I;
-  const entries=aggregate(rows,gIdx,yI,limit);
-  const labels=entries.map(e=>e[0]),vals=entries.map(e=>Math.round(e[1]));
-  const bg=labels.map((_,i)=>PAL[i%PAL.length]);
-  const yLabel=modHeaders[yI]||'Valeur';
-  function onClick(labels,rows,level){return(evt,els)=>{if(!els.length)return;handleDrillClick(labels[els[0].index],level,rows);};}
-  const baseOpts={responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${Number(c.parsed.y!==undefined?c.parsed.y:c.parsed).toLocaleString('fr-FR')}`}}},scales:{x:{ticks:{maxRotation:40,font:{size:10},maxTicksLimit:15}},y:{ticks:{font:{size:10},callback:v=>Number(v).toLocaleString('fr-FR')}}}};
-  const circOpts={responsive:true,maintainAspectRatio:true,plugins:{legend:{display:true,position:'right',labels:{font:{size:10},padding:8}},tooltip:{callbacks:{label:c=>`${c.label}: ${Number(c.parsed).toLocaleString('fr-FR')}`}}}};
-  ['bar','pie','line','hbar'].forEach(id=>{if(chartObjs[id]){chartObjs[id].destroy();chartObjs[id]=null;}});
-  chartObjs.bar=new Chart(document.getElementById('chartBar').getContext('2d'),{type:'bar',data:{labels,datasets:[{label:yLabel,data:vals,backgroundColor:bg,borderWidth:0,borderRadius:3}]},options:{...baseOpts,onClick:onClick(labels,rows,level)}});
-  chartObjs.pie=new Chart(document.getElementById('chartPie').getContext('2d'),{type:'doughnut',data:{labels,datasets:[{data:vals,backgroundColor:bg,borderWidth:0}]},options:{...circOpts,onClick:onClick(labels,rows,level)}});
-  chartObjs.line=new Chart(document.getElementById('chartLine').getContext('2d'),{type:'line',data:{labels,datasets:[{label:yLabel,data:vals,borderColor:PAL[0],backgroundColor:PAL[0]+'33',borderWidth:2,pointRadius:3,fill:true,tension:.3}]},options:{...baseOpts,onClick:onClick(labels,rows,level)}});
-  chartObjs.hbar=new Chart(document.getElementById('chartHBar').getContext('2d'),{type:'bar',data:{labels,datasets:[{label:yLabel,data:vals,backgroundColor:bg,borderWidth:0,borderRadius:3}]},options:{...baseOpts,indexAxis:'y',onClick:onClick(labels,rows,level),scales:{x:{ticks:{font:{size:10},callback:v=>Number(v).toLocaleString('fr-FR')}},y:{ticks:{font:{size:10},maxTicksLimit:15}}}}});
-  ['bar','pie','line','hbar'].forEach(id=>{document.getElementById('back-'+id).style.display=drillLevel>0?'':'none';document.getElementById('card-'+id).classList.toggle('drilled',drillLevel>0);});
-  document.getElementById('drillHint').textContent=level===0?`Cliquez sur une barre/portion → détail par « ${modHeaders[x2I]} »`:`Cliquez → voir les lignes`;
-  updateBreadcrumb();
-}
-function resetAllDrills(){drillLevel=0;drillFilter1=null;drillFilter2=null;drillRows=[];drillPage=0;document.getElementById('drillPanel').classList.remove('visible');buildAllCharts(modRows,0);updateBreadcrumb();}
-function drillUp(){if(drillLevel===2){drillLevel=1;drillFilter2=null;drillPage=0;document.getElementById('drillPanel').classList.remove('visible');const{xI}=getCtrl();buildAllCharts(modRows.filter(r=>String(r[xI]??'')==drillFilter1),1);}else if(drillLevel===1){resetAllDrills();}updateBreadcrumb();}
-function handleDrillClick(clicked,level,rows){const{xI,x2I}=getCtrl();if(level===0){drillLevel=1;drillFilter1=clicked;buildAllCharts(rows.filter(r=>String(r[xI]??'')==clicked),1);document.getElementById('drillPanel').classList.remove('visible');}else{drillLevel=2;drillFilter2=clicked;drillRows=rows.filter(r=>String(r[x2I]??'')==clicked);drillPage=0;showDrillTable();}updateBreadcrumb();}
-function showDrillTable(){const{xI,x2I}=getCtrl();document.getElementById('drillPanel').classList.add('visible');document.getElementById('drillTitle').textContent=`${modHeaders[xI]} = « ${drillFilter1} »  ·  ${modHeaders[x2I]} = « ${drillFilter2} »  —  ${drillRows.length.toLocaleString('fr-FR')} lignes`;renderDrillPage();}
-function renderDrillPage(){if(!drillRows.length)return;const s=drillPage*PAGE_SIZE,e=Math.min(s+PAGE_SIZE,drillRows.length);const cols=visibleColIdx.length?visibleColIdx:modHeaders.map((_,i)=>i);renderTable(document.getElementById('drillWrap'),modHeaders,drillRows.slice(s,e),false,cols);const t=Math.ceil(drillRows.length/PAGE_SIZE);document.getElementById('drillPagerInfo').textContent='Lignes '+(s+1)+'–'+e+' sur '+drillRows.length.toLocaleString('fr-FR')+' · Page '+(drillPage+1)+'/'+(t||1);document.getElementById('drillPrev').disabled=drillPage===0;document.getElementById('drillNext').disabled=drillPage>=t-1;}
-function changeDrillPage(dir){drillPage=Math.max(0,Math.min(drillPage+dir,Math.ceil(drillRows.length/PAGE_SIZE)-1));renderDrillPage();}
-function exportDrill(){const cols=visibleColIdx.length?visibleColIdx:modHeaders.map((_,i)=>i);const ws=XLSX.utils.aoa_to_sheet([cols.map(i=>modHeaders[i]),...drillRows.map(r=>cols.map(i=>r[i]))]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Détail');XLSX.writeFile(wb,'detail_drill.xlsx');}
-function updateBreadcrumb(){const{xI,x2I}=getCtrl();const bc=document.getElementById('breadcrumb');if(!modHeaders.length){bc.innerHTML='';return;}let parts=[`<span class="bc-item${drillLevel===0?' current':''}" onclick="resetAllDrills()">Vue d'ensemble</span>`];if(drillFilter1){parts.push(`<span class="bc-sep">›</span><span class="bc-item${drillLevel===1?' current':''}" onclick="drillUp()">${modHeaders[xI]} = « ${drillFilter1} »</span>`);}if(drillFilter2){parts.push(`<span class="bc-sep">›</span><span class="bc-item current">${modHeaders[x2I]} = « ${drillFilter2} »</span>`);}bc.innerHTML=parts.join('');}
-
-// ── CARTE ──
-function populateMapControls(){
-  document.getElementById('mapEmpty').style.display='none';
-  document.getElementById('mapContent').style.display='';
-  const sel=document.getElementById('mapColSelect');
-  sel.innerHTML=modHeaders.map((h,i)=>`<option value="${i}">${h}</option>`).join('');
-  // Auto-sélectionner colonne contenant "destin"
-  const autoIdx=modHeaders.findIndex(h=>h.toLowerCase().includes('destin'));
-  if(autoIdx>=0)sel.value=autoIdx;
-}
-
-function initMap(){
-  if(mapInitialized)return;
-  mapInitialized=true;
-  leafletMap=L.map('mapContainer',{center:[20,10],zoom:2,zoomControl:true});
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:18}).addTo(leafletMap);
-  if(modRows.length>0)reloadMap();
-}
-
-// Géocodage via Nominatim (OpenStreetMap) — avec cache
-async function geocode(place){
-  const key=place.toLowerCase().trim();
-  if(geoCache[key])return geoCache[key];
-  try{
-    // Extraire ville et pays depuis "Ville, PAYS"
-    const parts=place.split(',');
-    const city=parts[0].trim();
-    const country=parts.length>1?parts[parts.length-1].trim():'';
-    const q=country?`${city}, ${country}`:city;
-    const url=`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1`;
-    const res=await fetch(url,{headers:{'Accept-Language':'fr','User-Agent':'GristTravelApp/1.0'}});
-    const data=await res.json();
-    if(data&&data.length>0){
-      const r={lat:parseFloat(data[0].lat),lng:parseFloat(data[0].lon),display:data[0].display_name};
-      geoCache[key]=r;
-      return r;
+// ══════════════════════════════════════════════════════
+// GRIST
+// ══════════════════════════════════════════════════════
+function initGrist(){
+  if(typeof grist==='undefined'){ setTimeout(loadDemo,400); return; }
+  gristMode=true;
+  grist.ready({requiredAccess:'read table'});
+  grist.onOptions(opts=>{
+    const st=opts&&opts.state?opts.state:null;
+    optionsReceived=true;
+    if(!booted){ gristState=st; if(pendingRecords){ const p=pendingRecords; pendingRecords=null; ingest(p); } return; }
+    // Changement venu d'ailleurs (autre utilisateur, « Revert » Grist…) : on l'applique
+    if(st&&st.ts&&st.ts!==lastSavedTs&&st.ts!==lastAppliedTs){ lastAppliedTs=st.ts; renderAll(st); }
+  });
+  grist.onRecords(records=>{
+    if(!records||!records.length){ showEmpty('Aucune donnée reçue de Grist.'); return; }
+    if(!booted&&!optionsReceived){
+      pendingRecords=records;
+      setTimeout(()=>{ if(pendingRecords){ const p=pendingRecords; pendingRecords=null; ingest(p); } },800);
+      return;
     }
-  }catch(e){}
+    ingest(records);
+  });
+}
+function ingest(records){
+  // Grist renvoie TOUTES les lignes à chaque modification : on garde l'état courant
+  const prev=booted?collectState():null;
+  H=Object.keys(records[0]).filter(k=>k!=='id'&&!k.startsWith('_')&&!k.startsWith('gristHelper_'));
+  R=records.map(r=>H.map(h=>r[h]!==undefined&&r[h]!==null?r[h]:''));
+  enrich();
+  renderAll(prev||pickInitialState());
+}
+
+function loadDemo(){
+  H=['No_OM','Dte_Creation','Saisie_de_l_OM_par','Nom_du_voyageur','Matricule',
+     'Pris_en_charge_pole_voyage','Type_OM','Type_resa','Statut_OM','Demande_avance',
+     'Statut_avance','Montant_avance','Date_validation_OM','Objet_OM','Date_depart',
+     'Date_fin','Depart_realise','Retour_realise','Total_IJ_non_degreves','Frais_prev_saisies',
+     'No_cde_SIFAC','No_rc_SIFAC','Destinantion_OD','Orga','Centre_de_cout','EOTP',
+     'Trajets_train','Total_train','Trajets_avion','Total_avion','Locations_voiture',
+     'Total_location','Nombre_de_nuit','Total_hebergement','Remarque'];
+  const st=['Temps validés','Clôturé validé','Validé','Annulé','Archivé validé'];
+  const ds=['Paris, FRANCE','Lyon, FRANCE','Montpellier, FRANCE','Bordeaux, FRANCE','Toulouse, FRANCE','Rennes, FRANCE','Berlin, ALLEMAGNE','Madrid, ESPAGNE'];
+  const og=['UNI-0496 MTS','UNI-0050 LBE','UNI-1334 AGAP','UNI-1114 EMMAH','UNI-0459 BAP'];
+  R=Array.from({length:300},(_,i)=>{
+    const m=1+(i%10), d=1+i%26, len=i%4;
+    const dep=`2025-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}T08:00:00.000Z`;
+    const fin=`2025-${String(m).padStart(2,'0')}-${String(d+len).padStart(2,'0')}T18:00:00.000Z`;
+    return [
+    18177+i,'2025-03-'+String(1+i%28).padStart(2,'0')+'T00:00:00.000Z','NANO Stephane',
+    ['ADEL Karine','AWAD Yara','MARTIN Pierre','DUPONT Marie'][i%4],
+    '000501'+String(4860+i).padStart(4,'0'),
+    ['Non','Oui'][i%3===0?1:0],['STANDARD','SANS FRAIS'][i%7===0?1:0],
+    ['ONLINE','','OFFLINE'][i%3], st[i%5],
+    ['NON','OUI'][i%3===0?1:0], ['','Validé'][i%4===0?1:0],
+    i%6===0?0:Math.round(Math.random()*600),
+    '2025-03-'+String(1+i%28).padStart(2,'0')+'T10:00:00.000Z',
+    'Mission objet '+i, dep, fin, '','',
+    i%3===0?0:Math.round(Math.random()*80), Math.round(Math.random()*150),
+    i%4===0?'':('SIFAC_45000'+String(30000+i)), i%5===0?'':('SIFAC_32000'+String(10000+i)),
+    ds[i%ds.length], og[i%og.length], 'CC-'+String(1000+i%20), '',
+    Math.floor(Math.random()*2), i%3===0?0:Math.round(Math.random()*450),
+    Math.floor(Math.random()*2), i%5===0?0:Math.round(Math.random()*950),
+    0,0, len, len===0?0:Math.round(len*(70+Math.random()*60)), ''
+  ];});
+  enrich();
+  renderAll(pickInitialState());
+}
+
+function renderAll(st){
+  restoring=true;
+  $('loadingEl').style.display='none';
+  $('topBadge').textContent=R.length.toLocaleString('fr-FR')+' enregistrements'+(gristMode?'':' (démo)');
+  $('lastUpdate').textContent='Mis à jour '+new Date().toLocaleTimeString('fr-FR');
+  if(st&&st.views) customViews=st.views;
+  buildFilterBar(st&&st.orgaExcl);
+  buildOverview();
+  buildTableControls(st&&st.table);
+  buildPivotUI(st&&st.pivot);
+  buildChartControls(st&&st.charts);
+  buildMapControls(st&&st.map);
+  go((st&&st.tab)||curTab||'overview');
+  restoring=false; booted=true;
+  if(curTab==='map') initMap();
+  if(!$('saveStatus').classList.contains('ok')&&st) setSaveStatus(gristState&&st===gristState?'grist':'local');
+}
+
+function showEmpty(m){ $('loadingEl').style.display=''; $('loadingEl').innerHTML=`<div class="empty">${esc(m)}</div>`; }
+function go(t){
+  curTab=t;
+  document.querySelectorAll('.tab,.panel').forEach(e=>e.classList.remove('active'));
+  const tb=document.querySelector(`.tab[onclick*="'${t}'"]`); if(tb) tb.classList.add('active');
+  const pn=$('panel-'+t); if(pn) pn.classList.add('active');
+  if(t==='map'&&leafMap) setTimeout(()=>leafMap.invalidateSize(),50);
+  saveState();
+}
+
+// ── OVERVIEW ──
+function buildOverview(){
+  const stats=[
+    {label:'Enregistrements',val:RFiltered.length.toLocaleString('fr-FR'),sub:'total lignes filtré'},
+    {label:'Colonnes',val:H.length,sub:'champs disponibles'},
+  ];
+  H.forEach((h,i)=>{
+    if(!isNum(i)) return;
+    const sum=RFiltered.reduce((s,r)=>s+(num(r[i])||0),0);
+    stats.push({label:lbl(h)+(DERIVED.has(h)?' ƒ':''),val:Math.round(sum).toLocaleString('fr-FR')+' €',sub:'total cumulé'});
+  });
+  const ci=H.indexOf('Cout_total');
+  if(ci>=0&&RFiltered.length){
+    const vals=RFiltered.map(r=>num(r[ci])||0).filter(v=>v>0);
+    if(vals.length) stats.push({label:'Coût moyen / mission',val:Math.round(vals.reduce((a,b)=>a+b,0)/vals.length).toLocaleString('fr-FR')+' €',sub:'missions avec frais ('+vals.length.toLocaleString('fr-FR')+')'});
+  }
+  $('statsGrid').innerHTML=stats.map(s=>`
+    <div class="stat-card"><div class="stat-label">${esc(s.label)}</div><div class="stat-val">${s.val}</div><div class="stat-sub">${esc(s.sub)}</div></div>`).join('');
+  let h='<thead><tr>'+H.map(c=>`<th>${esc(lbl(c))}</th>`).join('')+'</tr></thead><tbody>';
+  RFiltered.slice(0,20).forEach(r=>{ h+='<tr>'+r.map((v,i)=>{const d=fmtByCol(v,i);return `<td title="${esc(d)}">${esc(d)}</td>`;}).join('')+'</tr>'; });
+  $('ovTable').innerHTML=h+'</tbody>';
+}
+
+// ── TABLE ──
+function buildTableControls(tst){
+  $('tColF').innerHTML='<option value="">— toutes —</option>'+H.map((h,i)=>`<option value="${i}">${esc(lbl(h))}</option>`).join('');
+  if(tst){
+    $('tSearch').value=tst.q||''; $('tValF').value=tst.val||'';
+    const ci=tst.col?H.indexOf(tst.col):-1; $('tColF').value=ci>=0?String(ci):'';
+    tSortCol=tst.sortCol?H.indexOf(tst.sortCol):-1; tSortDir=tst.sortDir||1;
+  } else {
+    tSortCol=-1; tSortDir=1;
+  }
+  doFilter();
+}
+function applySort(){
+  SR=[...FR];
+  if(tSortCol>=0) SR.sort((a,b)=>{
+    const av=a[tSortCol],bv=b[tSortCol];
+    if(isDateCol(tSortCol)){ const ad=toDate(av),bd=toDate(bv); return ((ad?ad.getTime():0)-(bd?bd.getTime():0))*tSortDir; }
+    const an=num(av),bn=num(bv);
+    if(an!==null&&bn!==null) return (an-bn)*tSortDir;
+    return String(av).localeCompare(String(bv),'fr',{numeric:true})*tSortDir;
+  });
+}
+function doFilter(){
+  const q=$('tSearch').value.toLowerCase();
+  const ci=$('tColF').value;
+  const cv=$('tValF').value.toLowerCase();
+  FR=RFiltered.filter(r=>{
+    if(q&&!r.some(v=>String(v).toLowerCase().includes(q))) return false;
+    if(ci!==''&&cv&&!String(r[+ci]).toLowerCase().includes(cv)) return false;
+    return true;
+  });
+  tCurPage=0; applySort(); renderTable();
+}
+function renderTable(){
+  const s=tCurPage*PS,e=Math.min(s+PS,SR.length);
+  let h='<thead><tr>'+H.map((c,i)=>`<th class="${tSortCol===i?(tSortDir>0?'sa':'sd'):''}" onclick="sortCol(${i})">${esc(lbl(c))}</th>`).join('')+'</tr></thead><tbody>';
+  SR.slice(s,e).forEach(r=>{ h+='<tr>'+r.map((v,i)=>{const d=fmtByCol(v,i);return `<td title="${esc(d)}">${esc(d)}</td>`;}).join('')+'</tr>'; });
+  $('mainTable').innerHTML=h+'</tbody>';
+  const t=Math.max(1,Math.ceil(SR.length/PS));
+  $('tPagerInfo').textContent='Lignes '+(SR.length?s+1:0).toLocaleString('fr-FR')+'–'+e.toLocaleString('fr-FR')+' sur '+SR.length.toLocaleString('fr-FR')+' · Page '+(tCurPage+1)+'/'+t;
+  $('tPrev').disabled=tCurPage===0;
+  $('tNext').disabled=tCurPage>=t-1;
+  $('tCount').textContent=SR.length.toLocaleString('fr-FR')+' / '+R.length.toLocaleString('fr-FR')+' lignes';
+}
+function sortCol(i){ if(tSortCol===i) tSortDir*=-1; else { tSortCol=i; tSortDir=1; } tCurPage=0; applySort(); renderTable(); saveState(); }
+function tPage(d){ tCurPage=Math.max(0,Math.min(tCurPage+d,Math.ceil(SR.length/PS)-1)); renderTable(); }
+
+// ══════════════════════════════════════════════════════
+// TCD
+// ══════════════════════════════════════════════════════
+// Vues recommandées : chaque vue répond à une question métier précise.
+const PRESETS=[
+  {id:'cout_orga_resa', name:'Coût total par Orga × mode de réservation',
+   q:'Qui dépense le plus, et via quel canal (ONLINE / OFFLINE / sans réservation) ?',
+   r:['Orga'], c:['Type_resa'], v:'Cout_total', agg:'sum', heat:'col', disp:'val'},
+  {id:'saison', name:'Saisonnalité : nombre de missions par mois',
+   q:'Quand partent les missions ? Repérer les pics d\'activité par entité.',
+   r:['Orga'], c:['Mois_depart'], v:'_count', agg:'count', heat:'row', disp:'val'},
+  {id:'budget_mois', name:'Budget mensuel : coût total par mois de départ',
+   q:'Comment la dépense se répartit-elle dans l\'année ? (suivi budgétaire)',
+   r:['Mois_depart'], c:[], v:'Cout_total', agg:'sum', heat:'all', disp:'val'},
+  {id:'postes_orga', name:'Poids de l\'hébergement par Orga (% du total)',
+   q:'Quelle part de l\'hébergement chaque entité représente-t-elle ?',
+   r:['Orga'], c:[], v:'Total_hebergement', agg:'sum', heat:'all', disp:'pctTot'},
+  {id:'pipeline', name:'Pipeline de validation des OM',
+   q:'Où en sont les ordres de mission ? Part des annulés, validés, clôturés…',
+   r:['Statut_OM'], c:['Type_OM'], v:'_count', agg:'count', heat:'none', disp:'pctTot'},
+  {id:'cout_dest', name:'Coût moyen d\'une mission par destination',
+   q:'Quelles destinations coûtent le plus cher par mission ? (missions sans frais exclues)',
+   r:['Destinantion_OD'], c:[], v:'Cout_total', agg:'avgnz', heat:'all', disp:'val'},
+  {id:'avion_dest', name:'Coût moyen du billet d\'avion par destination',
+   q:'Destinations où l\'avion pèse lourd — piste pour arbitrer train / avion.',
+   r:['Destinantion_OD'], c:[], v:'Total_avion', agg:'avgnz', heat:'all', disp:'val'},
+  {id:'duree', name:'Durée moyenne des missions par Orga',
+   q:'Les missions sont-elles courtes ou longues selon l\'entité ?',
+   r:['Orga'], c:['Type_OM'], v:'Duree_jours', agg:'avg', heat:'all', disp:'val'},
+  {id:'avances', name:'Suivi des avances',
+   q:'Montants d\'avance demandés, et où en est leur traitement.',
+   r:['Demande_avance'], c:['Statut_avance'], v:'Montant_avance', agg:'sum', heat:'none', disp:'val'},
+  {id:'pole', name:'Recours au pôle voyage par Orga',
+   q:'Quelle part des missions de chaque entité passe par le pôle voyage ?',
+   r:['Orga'], c:['Pris_en_charge_pole_voyage'], v:'_count', agg:'count', heat:'row', disp:'pctRow'},
+  {id:'top_voy', name:'Top voyageurs (coût cumulé)',
+   q:'Qui sont les plus gros voyageurs en montant ?',
+   r:['Nom_du_voyageur'], c:[], v:'Cout_total', agg:'sum', heat:'all', disp:'val'},
+  {id:'cc', name:'Coût par Orga et centre de coût',
+   q:'Ventilation budgétaire fine : entité puis centre de coût.',
+   r:['Orga','Centre_de_cout'], c:[], v:'Cout_total', agg:'sum', heat:'all', disp:'val'},
+];
+function presetAvailable(p){
+  const ok=n=>n==='_count'||H.includes(n);
+  return [...p.r,...p.c].every(n=>H.includes(n)&&isCat(H.indexOf(n)))&&ok(p.v);
+}
+function numIdxs(){ return H.map((_,i)=>i).filter(i=>isNum(i)); }
+function allValueIdxs(){ return H.map((_,i)=>i).filter(i=>isNum(i)||isCompteur(i)); }
+function textIdxs(){ return H.map((_,i)=>i).filter(i=>isCat(i)); }
+
+function buildPivotUI(pst){
+  $('fieldList').innerHTML=H.map((h,i)=>{
+    const c=DERIVED.has(h)?' calc':'';
+    if(isNum(i))      return `<div class="fi num${c}" title="Montant — clic : mettre en Valeur" onclick="quickAdd(${i})">${esc(lbl(h))}</div>`;
+    if(isCompteur(i)) return `<div class="fi cpt${c}" title="Compteur — clic : mettre en Valeur" onclick="quickAdd(${i})">${esc(lbl(h))}</div>`;
+    if(!isCat(i))     return `<div class="fi excl" title="${isDateCol(i)?'Date brute — utilisez Mois depart / Annee depart':'Identifiant ou texte libre — non pertinent en TCD'}">${esc(lbl(h))}</div>`;
+    return `<div class="fi${c}" title="Catégorie — clic : ajouter en Lignes" onclick="quickAdd(${i})">${esc(lbl(h))}</div>`;
+  }).join('');
+
+  const catOpts='<option value="">+ Ajouter un champ</option>'+H.map((h,i)=>isCat(i)?`<option value="${i}">${esc(lbl(h))}</option>`:'').join('');
+  const nIdxs=numIdxs(), cIdxs=H.map((_,i)=>i).filter(i=>isCompteur(i));
+  const numOpts='<option value="">+ Ajouter une valeur</option>'+
+    '<optgroup label="Montants (€)">'+nIdxs.map(i=>`<option value="${i}">${esc(lbl(H[i]))}</option>`).join('')+'</optgroup>'+
+    (cIdxs.length?'<optgroup label="Compteurs">'+cIdxs.map(i=>`<option value="${i}">${esc(lbl(H[i]))}</option>`).join('')+'</optgroup>':'')+
+    '<option value="_count">Comptage (nb de lignes)</option>';
+  $('selR').innerHTML=catOpts; $('selC').innerHTML=catOpts; $('selV').innerHTML=numOpts;
+
+  $('pvPreset').innerHTML='<option value="">— Choisir une vue —</option>'+
+    PRESETS.filter(presetAvailable).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  renderMyViews();
+
+  if(pst&&(pst.r||pst.c||pst.v)) applyPivot(pst);
+  else { const first=PRESETS.find(presetAvailable); if(first) applyPreset(first.id); else applyPivot({r:[],c:[],v:'_count',agg:'count'}); }
+}
+
+function setSel(id,v){ const el=$(id); if(v!=null&&[...el.options].some(o=>o.value===String(v))) el.value=String(v); }
+function applyPivot(p){
+  const toZ=n=>{ if(n==='_count') return {idx:'_count',label:'Comptage'}; const i=H.indexOf(n); return i>=0?{idx:String(i),label:lbl(n)}:null; };
+  pvR=(p.r||[]).map(toZ).filter(z=>z&&z.idx!=='_count'&&isCat(+z.idx));
+  pvC=(p.c||[]).map(toZ).filter(z=>z&&z.idx!=='_count'&&isCat(+z.idx));
+  const v=p.v?toZ(p.v):null; pvV=v?[v]:[];
+  setSel('pvAgg',p.agg||'sum'); setSel('pvHeat',p.heat||'row'); setSel('pvDisp',p.disp||'val');
+  pvSortCol=p.sortCol??null; pvSortDir=p.sortDir||-1;
+  ['r','c','v'].forEach(renderChips);
+  buildPivot();
+}
+function applyPreset(id){
+  const p=PRESETS.find(x=>x.id===id);
+  if(!p){ $('pvPresetDesc').textContent=''; return; }
+  $('pvMyViews').value='';
+  applyPivot({...p,sortCol:null});
+  $('pvPreset').value=id;
+  $('pvPresetDesc').textContent='→ '+p.q;
+}
+function clearPresetSel(){ $('pvPreset').value=''; $('pvMyViews').value=''; $('pvPresetDesc').textContent=''; }
+
+// Vues personnelles (sauvegardées avec le reste des réglages)
+function renderMyViews(){
+  $('pvMyViews').innerHTML='<option value="">'+(customViews.length?'— Mes vues ('+customViews.length+') —':'— Aucune vue —')+'</option>'+
+    customViews.map((v,i)=>`<option value="${i}">${esc(v.name)}</option>`).join('');
+}
+function applyMyView(i){
+  const v=customViews[+i]; if(i===''||!v) return;
+  $('pvPreset').value='';
+  applyPivot(v.pivot); $('pvMyViews').value=String(i); $('pvViewName').value=v.name;
+  $('pvPresetDesc').textContent='→ Vue personnelle « '+v.name+' »';
+}
+function saveMyView(){
+  const name=$('pvViewName').value.trim();
+  if(!name){ $('pvViewName').focus(); $('pvViewName').style.borderColor='#B52626'; setTimeout(()=>$('pvViewName').style.borderColor='',1500); return; }
+  const pivot=currentPivot(); const ex=customViews.findIndex(v=>v.name===name);
+  if(ex>=0) customViews[ex]={name,pivot}; else customViews.push({name,pivot});
+  renderMyViews(); $('pvMyViews').value=String(ex>=0?ex:customViews.length-1);
+  $('pvPresetDesc').textContent='✓ Vue « '+name+' » enregistrée';
+  saveState();
+}
+function deleteMyView(){
+  const i=$('pvMyViews').value; if(i==='') return;
+  customViews.splice(+i,1); renderMyViews(); $('pvViewName').value=''; $('pvPresetDesc').textContent='Vue supprimée';
+  saveState();
+}
+
+function quickAdd(i){
+  if(isNum(i)||isCompteur(i)){ $('selV').value=String(i); addZone('v'); }
+  else if(isCat(i)){ $('selR').value=String(i); addZone('r'); }
+}
+function addZone(z){
+  const sel=$({r:'selR',c:'selC',v:'selV'}[z]);
+  const val=sel.value; if(!val) return;
+  const label=val==='_count'?'Comptage':lbl(H[+val]);
+  clearPresetSel();
+  if(z==='v'){
+    pvV=[{idx:val,label}];
+    const agg=$('pvAgg');
+    if(val==='_count') agg.value='count';
+    else if(agg.value==='count') agg.value='sum';
+    sel.value=''; renderChips('v'); buildPivot(); return;
+  }
+  const arr=z==='r'?pvR:pvC;
+  if(arr.find(x=>x.idx===val)){ sel.value=''; return; }
+  arr.push({idx:val,label}); pvSortCol=null;
+  sel.value=''; renderChips(z); buildPivot();
+}
+function rmZone(z,idx){
+  const arr={r:pvR,c:pvC,v:pvV}[z];
+  const p=arr.findIndex(x=>x.idx===idx); if(p>=0) arr.splice(p,1);
+  clearPresetSel(); pvSortCol=null; renderChips(z); buildPivot();
+}
+function renderChips(z){
+  const arr={r:pvR,c:pvC,v:pvV}[z];
+  const el=$({r:'zRows',c:'zCols',v:'zVals'}[z]); el.innerHTML='';
+  arr.forEach(x=>{
+    const chip=document.createElement('span');
+    chip.className='chip'+(z==='v'?' num':''); chip.textContent=x.label;
+    const btn=document.createElement('span'); btn.className='x'; btn.textContent='×';
+    btn.addEventListener('click',()=>rmZone(z,x.idx));
+    chip.appendChild(btn); el.appendChild(chip);
+  });
+}
+function resetPivot(){ pvR=[];pvC=[];pvV=[];pvSortCol=null; clearPresetSel(); ['r','c','v'].forEach(renderChips); buildPivot(); }
+
+// vals : nombres ou null (cellule vide). null compte comme 0 dans la somme,
+// est ignoré dans moyenne/min/max ; « hors zéros » ignore aussi les 0.
+function aggF(vals,m){
+  if(m==='count') return vals.length;
+  let nums=vals.filter(v=>v!==null&&v!==undefined);
+  if(m==='avgnz') nums=nums.filter(v=>v!==0);
+  if(m==='sum') return nums.reduce((a,b)=>a+b,0);
+  if(!nums.length) return null;
+  if(m==='avg'||m==='avgnz') return nums.reduce((a,b)=>a+b,0)/nums.length;
+  if(m==='min') return Math.min(...nums);
+  if(m==='max') return Math.max(...nums);
   return null;
 }
+function fmtN(v,m){
+  const n=Number(v); if(v===null||isNaN(n)) return '–';
+  return n.toLocaleString('fr-FR',{maximumFractionDigits:(m==='avg'||m==='avgnz')?1:0});
+}
+function cmpLabel(a,b){
+  if(a===b) return 0; if(a==='(vide)') return 1; if(b==='(vide)') return -1;
+  return a.localeCompare(b,'fr',{numeric:true});
+}
+function pvSort(key){
+  if(pvSortCol===key) pvSortDir*=-1;
+  else { pvSortCol=key; pvSortDir=key==='__label'?1:-1; }
+  buildPivot();
+}
+function pvSortIdx(ci){ pvSort(pvLastCols[ci]); }
 
-async function reloadMap(){
-  if(!leafletMap)initMap();
-  if(!modRows.length)return;
+function buildPivot(){
+  const agg=$('pvAgg').value, heat=$('pvHeat').value;
+  let disp=$('pvDisp').value;
+  const res=$('pvResult');
+  if(!pvR.length&&!pvC.length){ res.innerHTML='<div class="empty">Ajoutez au moins un champ en <b>Lignes</b> ou en <b>Colonnes</b>, ou choisissez une vue recommandée.</div>'; saveState(); return; }
+  if(!pvV.length){ res.innerHTML='<div class="empty">Ajoutez au moins une <b>Valeur</b> à calculer.</div>'; saveState(); return; }
 
-  const colIdx=+document.getElementById('mapColSelect').value;
+  let note='';
+  if(disp!=='val'&&!(agg==='sum'||agg==='count')){ note='Les pourcentages n\'ont de sens qu\'avec Somme ou Comptage : affichage des valeurs brutes.'; disp='val'; }
 
-  // Compter les occurrences par destination
-  const counts={};
-  modRows.forEach(r=>{
-    const v=String(r[colIdx]||'').trim();
-    if(v&&v!=='(vide)')counts[v]=(counts[v]||0)+1;
+  const rFields=pvR.map(x=>+x.idx), cFields=pvC.map(x=>+x.idx), vField=pvV[0].idx;
+  const isMoney=vField!=='_count'&&isNum(+vField)&&agg!=='count';
+  const keyOf=(r,fs)=>fs.map(i=>{const s=String(r[i]??'').trim();return s||'(vide)';}).join(' | ');
+
+  const map={},rKs=new Set(),cKs=new Set();
+  RFiltered.forEach(r=>{
+    const rk=rFields.length?keyOf(r,rFields):'(tout)';
+    const ck=cFields.length?keyOf(r,cFields):'';
+    rKs.add(rk); cKs.add(ck);
+    (map[rk]??={}); (map[rk][ck]??=[]);
+    map[rk][ck].push(vField==='_count'?1:num(r[+vField]));
   });
+  if(!rKs.size){ res.innerHTML='<div class="empty">Aucune ligne avec le filtre Orga actuel.</div>'; saveState(); return; }
 
-  const destinations=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
-  const total=destinations.length;
+  let rArr=[...rKs];
+  const cArr=cFields.length?[...cKs].sort(cmpLabel):[''];
+  const cell=(rk,ck)=>map[rk]?.[ck]?aggF(map[rk][ck],agg):null;
+  const rTot={},cTot={};
+  rArr.forEach(rk=>{ rTot[rk]=aggF(cArr.flatMap(ck=>map[rk]?.[ck]||[]),agg); });
+  cArr.forEach(ck=>{ cTot[ck]=aggF(rArr.flatMap(rk=>map[rk]?.[ck]||[]),agg); });
+  const grand=aggF(rArr.flatMap(rk=>cArr.flatMap(ck=>map[rk]?.[ck]||[])),agg);
 
-  // Effacer anciens marqueurs
-  mapMarkers.forEach(m=>leafletMap.removeLayer(m));
-  mapMarkers=[];
+  // Tri des lignes : clic sur un en-tête, sinon chronologique (mois/année) ou par total décroissant
+  const nv=v=>v===null?-Infinity:v;
+  if(pvSortCol==='__label') rArr.sort((a,b)=>cmpLabel(a,b)*pvSortDir);
+  else if(pvSortCol==='__total') rArr.sort((a,b)=>(nv(rTot[a])-nv(rTot[b]))*pvSortDir);
+  else if(pvSortCol!==null&&cArr.includes(pvSortCol)) rArr.sort((a,b)=>(nv(cell(a,pvSortCol))-nv(cell(b,pvSortCol)))*pvSortDir);
+  else if(rFields.length&&rFields.every(i=>ORDERED_KEYS.has(H[i]))) rArr.sort(cmpLabel);
+  else rArr.sort((a,b)=>nv(rTot[b])-nv(rTot[a]));
 
-  const maxCount=Math.max(...destinations.map(d=>d[1]));
+  const maxR=Math.min(rArr.length,100), maxC=Math.min(cArr.length,24);
+  const dR=rArr.slice(0,maxR), dC=cArr.slice(0,maxC); pvLastCols=dC;
+  const gMax=Math.max(...dR.flatMap(rk=>dC.map(ck=>nv(cell(rk,ck)))),1);
+  const cMaxs={}; dC.forEach(ck=>{ cMaxs[ck]=Math.max(...dR.map(rk=>nv(cell(rk,ck))),1); });
+  const totMax=Math.max(...dR.map(rk=>nv(rTot[rk])),1);
 
-  document.getElementById('geocodeProgress').textContent=`Géocodage de ${total} destinations…`;
-  document.getElementById('geocodeFill').style.width='0%';
+  const show=(v,rk,ck,kind)=>{
+    if(v===null||v===undefined) return '<span class="muted">–</span>';
+    if(disp==='val') return fmtN(v,agg)+(isMoney?' €':'');
+    let base;
+    if(disp==='pctTot') base=grand;
+    else if(disp==='pctRow') base=(kind==='colTot'||kind==='grand')?grand:rTot[rk];
+    else base=(kind==='rowTot'||kind==='grand')?grand:cTot[ck];
+    return base?(v/base*100).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' %':'–';
+  };
+  const sc=k=>pvSortCol===k?(pvSortDir>0?' sa':' sd'):'';
 
-  let done=0;
-  const results=[];
+  const rhLabel=rFields.map(i=>lbl(H[i])).join(' + ')||' ';
+  let html=`<div class="pv-table-wrap"><table class="pvt"><thead><tr><th class="rh${sc('__label')}" onclick="pvSort('__label')" title="Trier par libellé">${esc(rhLabel)}</th>`;
+  if(cFields.length) dC.forEach((ck,ci)=>{ html+=`<th class="${sc(ck).trim()}" onclick="pvSortIdx(${ci})" title="${esc(ck)} — cliquer pour trier">${esc(ck.length>16?ck.slice(0,16)+'…':ck)}</th>`; });
+  html+=`<th class="tc${sc('__total')}" onclick="pvSort('__total')" title="Trier par total">Total</th></tr></thead><tbody>`;
 
-  for(const [place,count] of destinations){
-    const geo=await geocode(place);
-    done++;
-    document.getElementById('geocodeFill').style.width=Math.round(done/total*100)+'%';
-    document.getElementById('geocodeProgress').textContent=`Géocodage : ${done}/${total} — ${place}`;
-    if(geo){results.push({place,count,lat:geo.lat,lng:geo.lng});}
-    // Petite pause pour respecter le rate limit Nominatim
-    if(done%5===0)await new Promise(r=>setTimeout(r,200));
-  }
-
-  // Sauvegarder le cache
-  try{await window.storage.set(GEO_CACHE_KEY,JSON.stringify(geoCache));}catch(e){}
-
-  // Ajouter les bulles
-  results.forEach(({place,count,lat,lng})=>{
-    const radius=8+Math.sqrt(count/maxCount)*40;
-    const circle=L.circleMarker([lat,lng],{
-      radius,
-      fillColor:'#185FA5',
-      color:'#fff',
-      weight:1.5,
-      fillOpacity:0.65
+  dR.forEach(rk=>{
+    const rowMax=Math.max(...dC.map(ck=>nv(cell(rk,ck))),1);
+    html+=`<tr><td class="rl" title="${esc(rk)}">${esc(rk.length>40?rk.slice(0,40)+'…':rk)}</td>`;
+    if(cFields.length) dC.forEach(ck=>{
+      const v=cell(rk,ck), x=Math.max(0,nv(v));
+      const pct=heat==='none'?0:heat==='row'?(x/rowMax*100):heat==='col'?(x/cMaxs[ck]*100):(x/gMax*100);
+      html+=`<td><div class="hbar" style="width:${pct.toFixed(1)}%;background:var(--bl)"></div><span class="cv">${show(v,rk,ck,'cell')}</span></td>`;
     });
-    circle.bindPopup(`<b>${place}</b><br>${count.toLocaleString('fr-FR')} mission${count>1?'s':''}`);
-    circle.addTo(leafletMap);
-    mapMarkers.push(circle);
+    const p2=heat==='none'?0:Math.max(0,nv(rTot[rk]))/totMax*100;
+    html+=`<td class="tc"><div class="hbar" style="width:${p2.toFixed(1)}%;background:var(--bl)"></div><span class="cv">${show(rTot[rk],rk,'','rowTot')}</span></td></tr>`;
   });
+  html+=`<tr class="tr-total"><td class="rl">Total</td>`;
+  if(cFields.length) dC.forEach(ck=>{ html+=`<td><span class="cv">${show(cTot[ck],'',ck,'colTot')}</span></td>`; });
+  html+=`<td class="tc"><span class="cv">${show(grand,'','','grand')}</span></td></tr></tbody></table></div>`;
 
-  // Ajuster la vue
-  if(results.length>0){
-    const bounds=L.latLngBounds(results.map(r=>[r.lat,r.lng]));
-    leafletMap.fitBounds(bounds,{padding:[30,30]});
-  }
-
-  document.getElementById('geocodeProgress').textContent=`✓ ${results.length} destinations placées sur la carte`;
-  document.getElementById('geocodeFill').style.width='100%';
-
-  // Légende
-  const legendItems=document.getElementById('legendItems');
-  const steps=[1,Math.round(maxCount/4),Math.round(maxCount/2),maxCount];
-  legendItems.innerHTML=steps.map(s=>{
-    const r=8+Math.sqrt(s/maxCount)*40;
-    return `<div class="legend-item"><span class="legend-circle" style="width:${r*1.5}px;height:${r*1.5}px"></span><span>${s.toLocaleString('fr-FR')} mission${s>1?'s':''}</span></div>`;
-  }).join('');
-  document.getElementById('mapLegend').style.display='';
-
-  // Tableau récap
-  const tbody=document.getElementById('mapTableBody');
-  let th='<table><thead><tr><th>#</th><th>Destination</th><th>Missions</th><th>% du total</th></tr></thead><tbody>';
-  const totalMissions=destinations.reduce((s,[,c])=>s+c,0);
-  results.slice(0,50).forEach(({place,count},i)=>{
-    const pct=(count/totalMissions*100).toFixed(1);
-    th+=`<tr><td>${i+1}</td><td>${place}</td><td>${count.toLocaleString('fr-FR')}</td><td>${pct}%</td></tr>`;
-  });
-  th+='</tbody></table>';
-  tbody.innerHTML=th;
-  document.getElementById('mapTableWrap').style.display='';
+  const info=[];
+  if(rArr.length>maxR) info.push(`${rArr.length-maxR} lignes supplémentaires non affichées (incluses dans les totaux).`);
+  if(cArr.length>maxC) info.push(`${cArr.length-maxC} colonnes non affichées : mettez ce champ en Lignes plutôt qu'en Colonnes.`);
+  if(agg==='avg'&&vField!=='_count') info.push('Moyenne calculée en incluant les 0 — utilisez « Moyenne hors zéros » pour ignorer les missions sans ce frais.');
+  html=(note?`<div class="pv-note">${esc(note)}</div>`:'')+html+info.map(t=>`<p style="font-size:11px;color:var(--tx3);margin-top:5px">${esc(t)}</p>`).join('');
+  res.innerHTML=html;
+  saveState();
 }
 
-loadSaved();
+// ══════════════════════════════════════════════════════
+// GRAPHIQUES
+// ══════════════════════════════════════════════════════
+function buildChartControls(cst){
+  const tI=textIdxs(), vI=allValueIdxs();
+  const aOpts=H.map((h,i)=>isCat(i)?`<option value="${i}">${esc(lbl(h))}</option>`:'').join('');
+  ['cX','cX2'].forEach(id=>$(id).innerHTML=aOpts);
+  $('cY').innerHTML=vI.map(i=>`<option value="${i}">${esc(lbl(H[i]))}</option>`).join('');
+  const setByName=(id,name)=>{ const i=name?H.indexOf(name):-1; if(i>=0&&[...$(id).options].some(o=>o.value===String(i))){ $(id).value=String(i); return true; } return false; };
+  const firstOf=(id,names,fb)=>{ for(const n of names) if(setByName(id,n)) return; if(fb!==undefined&&fb>=0) $(id).value=String(fb); };
+  if(!(cst&&setByName('cX',cst.x)))  firstOf('cX',['Orga','Statut_OM'],tI[0]);
+  if(!(cst&&setByName('cX2',cst.x2))) firstOf('cX2',['Type_resa','Type_OM'],tI[1]);
+  if(!(cst&&setByName('cY',cst.y)))  firstOf('cY',['Cout_total','Total_hebergement','Total_train'],vI[0]);
+  if(cst&&cst.lim) setSel('cLim',cst.lim);
+  resetDrills();
+}
+function gCtrl(){ return {xI:+$('cX').value,x2I:+$('cX2').value,yI:+$('cY').value,lim:+$('cLim').value}; }
+function aggBy(rows,gI,vI,lim){
+  const m={};
+  rows.forEach(r=>{ const k=String(r[gI]??'').trim()||'(vide)'; m[k]=(m[k]||0)+(num(r[vI])||0); });
+  const e=Object.entries(m);
+  if(ORDERED_KEYS.has(H[gI])) return e.sort((a,b)=>cmpLabel(a[0],b[0])).slice(-lim);  // chronologique
+  return e.sort((a,b)=>b[1]-a[1]).slice(0,lim);
+}
+function buildCharts(rows,level){
+  if(typeof Chart==='undefined') return;
+  const{xI,x2I,yI,lim}=gCtrl();
+  const gI=level===0?xI:x2I;
+  const entries=aggBy(rows,gI,yI,lim);
+  const labels=entries.map(e=>e[0]),vals=entries.map(e=>Math.round(e[1]));
+  const bg=labels.map((_,i)=>PAL[i%PAL.length]);
+  const yL=lbl(H[yI]||'Valeur');
+  function oc(ls,rs,lv){ return (_,els)=>{ if(!els.length) return; drillClick(ls[els[0].index],lv,rs); }; }
+  const base={responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${Number(c.parsed.y!==undefined?c.parsed.y:c.parsed).toLocaleString('fr-FR')}`}}},
+    scales:{x:{ticks:{maxRotation:40,font:{size:10},maxTicksLimit:15}},y:{ticks:{font:{size:10},callback:v=>Number(v).toLocaleString('fr-FR')}}}};
+  const circ={responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:true,position:'right',labels:{font:{size:10},padding:8}},
+    tooltip:{callbacks:{label:c=>`${c.label}: ${Number(c.parsed).toLocaleString('fr-FR')}`}}}};
+  ['bar','pie','line','hbar'].forEach(id=>{ if(CO[id]){ CO[id].destroy(); CO[id]=null; } });
+  CO.bar=new Chart($('cBar').getContext('2d'),{type:'bar',data:{labels,datasets:[{label:yL,data:vals,backgroundColor:bg,borderWidth:0,borderRadius:3}]},options:{...base,onClick:oc(labels,rows,level)}});
+  CO.pie=new Chart($('cPie').getContext('2d'),{type:'doughnut',data:{labels,datasets:[{data:vals,backgroundColor:bg,borderWidth:0}]},options:{...circ,onClick:oc(labels,rows,level)}});
+  CO.line=new Chart($('cLine').getContext('2d'),{type:'line',data:{labels,datasets:[{label:yL,data:vals,borderColor:PAL[0],backgroundColor:PAL[0]+'22',borderWidth:2,pointRadius:3,fill:true,tension:.3}]},options:{...base,onClick:oc(labels,rows,level)}});
+  CO.hbar=new Chart($('cHBar').getContext('2d'),{type:'bar',data:{labels,datasets:[{label:yL,data:vals,backgroundColor:bg,borderWidth:0,borderRadius:3}]},options:{...base,indexAxis:'y',onClick:oc(labels,rows,level),scales:{x:{ticks:{font:{size:10},callback:v=>Number(v).toLocaleString('fr-FR')}},y:{ticks:{font:{size:10},maxTicksLimit:15}}}}});
+  ['bar','pie','line','hbar'].forEach(id=>{
+    $('bk-'+id).style.display=dLevel>0?'':'none';
+    $('cc-'+id).classList.toggle('drilled',dLevel>0);
+  });
+  $('dHint').textContent=level===0?`Cliquez → détail par « ${lbl(H[x2I])} »`:`Cliquez → voir les lignes correspondantes`;
+  updateBC();
+}
+const keyEq=(r,i,k)=>(String(r[i]??'').trim()||'(vide)')===k;
+function resetDrills(){ dLevel=0;dF1=null;dF2=null;dRows=[];dCurPage=0; $('drillPanel').style.display='none'; buildCharts(RFiltered,0); updateBC(); saveState(); }
+function drillUp(){
+  if(dLevel===2){ dLevel=1;dF2=null;dCurPage=0; $('drillPanel').style.display='none'; const{xI}=gCtrl(); buildCharts(RFiltered.filter(r=>keyEq(r,xI,dF1)),1); }
+  else if(dLevel===1){ resetDrills(); }
+  updateBC();
+}
+function drillClick(clicked,level,rows){
+  const{xI,x2I}=gCtrl();
+  if(level===0){ dLevel=1;dF1=clicked; buildCharts(rows.filter(r=>keyEq(r,xI,clicked)),1); $('drillPanel').style.display='none'; }
+  else { dLevel=2;dF2=clicked; dRows=rows.filter(r=>keyEq(r,x2I,clicked)); dCurPage=0; showDrillTbl(); }
+  updateBC();
+}
+function showDrillTbl(){
+  const{xI,x2I}=gCtrl();
+  $('drillPanel').style.display='';
+  $('drillTitle').textContent=`${lbl(H[xI])} = « ${dF1} »  ·  ${lbl(H[x2I])} = « ${dF2} »  —  ${dRows.length.toLocaleString('fr-FR')} lignes`;
+  renderDrillTbl();
+}
+function renderDrillTbl(){
+  const s=dCurPage*PS,e=Math.min(s+PS,dRows.length);
+  let h='<thead><tr>'+H.map(c=>`<th>${esc(lbl(c))}</th>`).join('')+'</tr></thead><tbody>';
+  dRows.slice(s,e).forEach(r=>{ h+='<tr>'+r.map((v,i)=>`<td>${esc(fmtByCol(v,i))}</td>`).join('')+'</tr>'; });
+  $('drillTable').innerHTML=h+'</tbody>';
+  const t=Math.max(1,Math.ceil(dRows.length/PS));
+  $('dPagerInfo').textContent=(dRows.length?s+1:0)+'–'+e+' / '+dRows.length+' · p.'+(dCurPage+1)+'/'+t;
+  $('dPrev').disabled=dCurPage===0; $('dNext').disabled=dCurPage>=t-1;
+}
+function dPage(d){ dCurPage=Math.max(0,Math.min(dCurPage+d,Math.ceil(dRows.length/PS)-1)); renderDrillTbl(); }
+function exportDrill(){
+  const rows=[H,...dRows.map(r=>r.map((v,i)=>fmtByCol(v,i)))];
+  const csv='﻿'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');
+  const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv); a.download='drill.csv'; a.click();
+}
+function updateBC(){
+  if(!H.length) return;
+  const{xI,x2I}=gCtrl();
+  let p=[`<a class="${dLevel===0?'cur':''}" onclick="resetDrills()">Vue d'ensemble</a>`];
+  if(dF1!==null) p.push(`<span class="bc-sep">›</span><a class="${dLevel===1?'cur':''}" onclick="drillUp()">${esc(lbl(H[xI]))} = « ${esc(dF1)} »</a>`);
+  if(dF2!==null) p.push(`<span class="bc-sep">›</span><a class="cur">${esc(lbl(H[x2I]))} = « ${esc(dF2)} »</a>`);
+  $('bc').innerHTML=p.join('');
+}
+
+// ══════════════════════════════════════════════════════
+// CARTE — coordonnées mises en cache dans le navigateur
+// ══════════════════════════════════════════════════════
+let geoCache=lsGet(GEO_KEY)||{};
+let lastGeoReq=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function buildMapControls(mst){
+  const sel=$('mapCol');
+  sel.innerHTML=H.map((h,i)=>`<option value="${i}">${esc(lbl(h))}</option>`).join('');
+  const want=mst&&mst.col?H.indexOf(mst.col):-1;
+  const ai=want>=0?want:H.findIndex(h=>h.toLowerCase().includes('destin'));
+  if(ai>=0) sel.value=String(ai);
+}
+function initMap(){
+  if(mapReady||typeof L==='undefined') return; mapReady=true;
+  leafMap=L.map('mapEl',{center:[20,10],zoom:2});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:18}).addTo(leafMap);
+  if(R.length>0) reloadMap();
+}
+function clearGeoCache(){ geoCache={}; try{ localStorage.removeItem(GEO_KEY); }catch(e){} $('geoStatus').textContent='Cache géographique vidé.'; }
+async function geocode(place){
+  const k=place.toLowerCase().trim();
+  if(Object.prototype.hasOwnProperty.call(geoCache,k)) return geoCache[k]||null;
+  // Nominatim : 1 requête / seconde maximum
+  const wait=1100-(Date.now()-lastGeoReq); if(wait>0) await sleep(wait);
+  lastGeoReq=Date.now();
+  try{
+    const parts=place.split(',');
+    const city=parts[0].trim(),country=parts.length>1?parts[parts.length-1].trim():'';
+    const q=country?`${city}, ${country}`:city;
+    const res=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1`,{headers:{'Accept-Language':'fr'}});
+    if(!res.ok) return null;
+    const d=await res.json();
+    const r=d&&d.length?{lat:parseFloat(d[0].lat),lng:parseFloat(d[0].lon)}:false;
+    geoCache[k]=r; lsSet(GEO_KEY,geoCache);
+    return r||null;
+  }catch(e){ return null; }
+}
+async function reloadMap(){
+  if(!leafMap){ initMap(); return; }
+  const run=++mapRun;
+  const ci=+$('mapCol').value;
+  const cnt={}; RFiltered.forEach(r=>{ const v=String(r[ci]||'').trim(); if(v) cnt[v]=(cnt[v]||0)+1; });
+  const dests=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
+  mapMk.forEach(m=>leafMap.removeLayer(m)); mapMk=[];
+  const maxC=Math.max(...dests.map(d=>d[1]),1);
+  const cached=dests.filter(([p])=>Object.prototype.hasOwnProperty.call(geoCache,p.toLowerCase().trim())).length;
+  let done=0; const results=[];
+  $('geoStatus').textContent=`Géocodage de ${dests.length} destinations (${cached} en cache)…`;
+  for(const [place,count] of dests){
+    const geo=await geocode(place);
+    if(run!==mapRun) return;  // une actualisation plus récente a été lancée
+    done++;
+    $('gFill').style.width=Math.round(done/dests.length*100)+'%';
+    $('geoStatus').textContent=`${done}/${dests.length} — ${place}`;
+    if(geo) results.push({place,count,lat:geo.lat,lng:geo.lng});
+  }
+  results.forEach(({place,count,lat,lng})=>{
+    const radius=8+Math.sqrt(count/maxC)*38;
+    const m=L.circleMarker([lat,lng],{radius,fillColor:'#1B4FBF',color:'#fff',weight:1.5,fillOpacity:.65});
+    m.bindPopup(`<b>${esc(place)}</b><br>${count.toLocaleString('fr-FR')} mission${count>1?'s':''}`);
+    m.addTo(leafMap); mapMk.push(m);
+  });
+  if(results.length) leafMap.fitBounds(L.latLngBounds(results.map(r=>[r.lat,r.lng])),{padding:[30,30]});
+  $('geoStatus').textContent=`✓ ${results.length} destinations géocodées`+(dests.length-results.length?` · ${dests.length-results.length} introuvables`:'');
+  const maxV=Math.max(...results.map(r=>r.count),1);
+  const steps=[1,Math.round(maxV*.25),Math.round(maxV*.5),maxV].filter((v,i,a)=>a.indexOf(v)===i&&v>0);
+  $('mapLegend').innerHTML='<b style="font-size:12px">Légende</b> '+
+    steps.map(s=>{const r=8+Math.sqrt(s/maxV)*38;return `<span style="display:inline-flex;align-items:center;gap:5px;font-size:12px"><span style="width:${r}px;height:${r}px;border-radius:50%;background:#1B4FBF;opacity:.7;display:inline-block;flex-shrink:0"></span>${s.toLocaleString('fr-FR')} mission${s>1?'s':''}</span>`;}).join('');
+  $('mapLegend').style.display='flex';
+  let th='<thead><tr><th>#</th><th>Destination</th><th>Missions</th><th>%</th></tr></thead><tbody>';
+  const tot=dests.reduce((s,[,c])=>s+c,0);
+  results.slice(0,50).forEach(({place,count},i)=>{ th+=`<tr><td>${i+1}</td><td>${esc(place)}</td><td>${count.toLocaleString('fr-FR')}</td><td>${(count/tot*100).toFixed(1)}%</td></tr>`; });
+  $('mapTable').innerHTML=th+'</tbody>';
+  $('mapTblWrap').style.display='';
+}
+
+// ── INIT ──
+const sdk=document.createElement('script');
+sdk.src='https://docs.getgrist.com/grist-plugin-api.js';
+sdk.onload=()=>initGrist();
+sdk.onerror=()=>loadDemo();
+document.head.appendChild(sdk);
 </script>
 </body></html>
