@@ -91,6 +91,13 @@ canvas{max-height:240px;cursor:pointer}
 .bc a{color:var(--bl);cursor:pointer;text-decoration:underline}
 .bc a.cur{color:var(--tx);text-decoration:none;cursor:default;font-weight:500}
 .bc-sep{color:var(--tx3)}
+.mlist{background:var(--sur);border:1.5px solid var(--bl);border-radius:var(--rl);padding:14px;margin-bottom:14px;scroll-margin-top:10px}
+.mlist-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.mlist-title{font-size:13px;font-weight:600;flex:1;min-width:200px}
+.mlist-sum{font-size:12px;color:var(--tx2);margin-bottom:8px}
+.mlist-sum b{color:var(--bl)}
+tr.clk{cursor:pointer}
+.co-filter{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:500;background:var(--bl);color:#fff;cursor:pointer}
 .drill-hint{font-size:11px;color:var(--tx3);margin-bottom:10px;font-style:italic}
 #mapEl{height:480px;border-radius:var(--rl);border:1px solid var(--bdr);overflow:hidden}
 .map-legend{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:9px 13px;background:var(--sur);border:1px solid var(--bdr);border-radius:var(--rl);margin-top:10px;font-size:12px}
@@ -241,12 +248,16 @@ canvas{max-height:240px;cursor:pointer}
       <div class="ch-card" id="cc-line"><div class="ch-hd"><span class="ch-title">Lignes</span><button class="btn sm" id="bk-line" onclick="drillUp()" style="display:none">↑ Remonter</button></div><canvas id="cLine"></canvas></div>
       <div class="ch-card" id="cc-hbar"><div class="ch-hd"><span class="ch-title">Barres horizontales</span><button class="btn sm" id="bk-hbar" onclick="drillUp()" style="display:none">↑ Remonter</button></div><canvas id="cHBar"></canvas></div>
     </div>
-    <div id="drillPanel" style="display:none">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-        <div id="drillTitle" style="font-size:13px;font-weight:600"></div>
+    <div id="drillPanel" class="mlist" style="display:none">
+      <div class="mlist-hd">
+        <div class="mlist-title" id="drillTitle"></div>
+        <input type="text" id="dSearch" placeholder="Rechercher dans la liste…" oninput="dCurPage=0;renderDrillTbl()" style="width:200px">
+        <select id="dCols" onchange="renderDrillTbl()"><option value="key">Colonnes essentielles</option><option value="all">Toutes les colonnes</option></select>
         <button class="btn sm" onclick="exportDrill()">⬇ CSV</button>
+        <button class="btn sm" onclick="closeDrillList()">✕ Fermer</button>
       </div>
-      <div class="tbl-wrap"><div style="max-height:280px;overflow:auto"><table id="drillTable"></table></div>
+      <div class="mlist-sum" id="drillSum"></div>
+      <div class="tbl-wrap"><div style="max-height:420px;overflow:auto"><table id="drillTable"></table></div>
         <div class="pager"><span class="pager-info" id="dPagerInfo"></span><button class="btn sm" id="dPrev" onclick="dPage(-1)">←</button><button class="btn sm" id="dNext" onclick="dPage(1)">→</button></div>
       </div>
     </div>
@@ -372,7 +383,7 @@ function collectState(){
     orgaExcl: orgaValues.filter(v=>!orgaSelected.has(v)),
     table:{ sortCol:colName(tSortCol), sortDir:tSortDir, q:$('tSearch').value, col:selCol('tColF'), val:$('tValF').value },
     pivot: currentPivot(),
-    charts:{ x:selCol('cX'), x2:selCol('cX2'), y:selCol('cY'), lim:$('cLim').value },
+    charts:{ x:selCol('cX'), x2:$('cX2').value===''?'':selCol('cX2'), y:selCol('cY'), lim:$('cLim').value },
     map:{ col:selCol('mapCol') },
     views: customViews,
     carbon: (readCarbonUI(), {...carbonCfg, originByOrga:{...carbonCfg.originByOrga}}),
@@ -521,7 +532,7 @@ function ingest(records){
   const st=booted?collectState():pickInitialState();
   applyCarbonState(st);
   H=Object.keys(records[0]).filter(k=>k!=='id'&&!k.startsWith('_')&&!k.startsWith('gristHelper_'));
-  R=records.map(r=>H.map(h=>r[h]!==undefined&&r[h]!==null?r[h]:''));
+  R=records.map(r=>{ const a=H.map(h=>r[h]!==undefined&&r[h]!==null?r[h]:''); a._id=r.id; return a; });
   enrich();
   renderAll(st);
   maybeComputeCarbon();
@@ -959,17 +970,19 @@ function buildPivot(){
 function buildChartControls(cst){
   const tI=textIdxs(), vI=allValueIdxs();
   const aOpts=H.map((h,i)=>isCat(i)?`<option value="${i}">${esc(lbl(h))}</option>`:'').join('');
-  ['cX','cX2'].forEach(id=>$(id).innerHTML=aOpts);
+  $('cX').innerHTML=aOpts;
+  $('cX2').innerHTML='<option value="">— aucun : liste directe —</option>'+aOpts;
   $('cY').innerHTML=vI.map(i=>`<option value="${i}">${esc(lbl(H[i]))}</option>`).join('');
   const setByName=(id,name)=>{ const i=name?H.indexOf(name):-1; if(i>=0&&[...$(id).options].some(o=>o.value===String(i))){ $(id).value=String(i); return true; } return false; };
   const firstOf=(id,names,fb)=>{ for(const n of names) if(setByName(id,n)) return; if(fb!==undefined&&fb>=0) $(id).value=String(fb); };
   if(!(cst&&setByName('cX',cst.x)))  firstOf('cX',['Orga','Statut_OM'],tI[0]);
-  if(!(cst&&setByName('cX2',cst.x2))) firstOf('cX2',['Type_resa','Type_OM'],tI[1]);
+  if(cst&&cst.x2==='') $('cX2').value='';
+  else if(!(cst&&setByName('cX2',cst.x2))) firstOf('cX2',['Type_resa','Type_OM'],tI[1]);
   if(!(cst&&setByName('cY',cst.y)))  firstOf('cY',['Cout_total','Total_hebergement','Total_train'],vI[0]);
   if(cst&&cst.lim) setSel('cLim',cst.lim);
   resetDrills();
 }
-function gCtrl(){ return {xI:+$('cX').value,x2I:+$('cX2').value,yI:+$('cY').value,lim:+$('cLim').value}; }
+function gCtrl(){ const v2=$('cX2').value; return {xI:+$('cX').value,x2I:v2===''?-1:+v2,yI:+$('cY').value,lim:+$('cLim').value}; }
 function aggBy(rows,gI,vI,lim){
   const m={};
   rows.forEach(r=>{ const k=String(r[gI]??'').trim()||'(vide)'; m[k]=(m[k]||0)+(num(r[vI])||0); });
@@ -986,7 +999,8 @@ function buildCharts(rows,level){
   const bg=labels.map((_,i)=>PAL[i%PAL.length]);
   const yL=lbl(H[yI]||'Valeur');
   function oc(ls,rs,lv){ return (_,els)=>{ if(!els.length) return; drillClick(ls[els[0].index],lv,rs); }; }
-  const base={responsive:true,maintainAspectRatio:true,
+  const base={responsive:true,maintainAspectRatio:true,interaction:{mode:'index',intersect:false},
+    onHover:(e,els)=>{ e.native&&(e.native.target.style.cursor=els.length?'pointer':'default'); },
     plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${Number(c.parsed.y!==undefined?c.parsed.y:c.parsed).toLocaleString('fr-FR')}`}}},
     scales:{x:{ticks:{maxRotation:40,font:{size:10},maxTicksLimit:15}},y:{ticks:{font:{size:10},callback:v=>Number(v).toLocaleString('fr-FR')}}}};
   const circ={responsive:true,maintainAspectRatio:true,
@@ -1001,49 +1015,92 @@ function buildCharts(rows,level){
     $('bk-'+id).style.display=dLevel>0?'':'none';
     $('cc-'+id).classList.toggle('drilled',dLevel>0);
   });
-  $('dHint').textContent=level===0?`Cliquez → détail par « ${lbl(H[x2I])} »`:`Cliquez → voir les lignes correspondantes`;
+  $('dHint').textContent=(level===0&&x2I>=0)
+    ?`Cliquez sur une barre, une part ou un point → liste des missions + détail par « ${lbl(H[x2I])} »`
+    :`Cliquez sur une barre, une part ou un point → liste des missions concernées`;
   updateBC();
 }
 const keyEq=(r,i,k)=>(String(r[i]??'').trim()||'(vide)')===k;
 function resetDrills(){ dLevel=0;dF1=null;dF2=null;dRows=[];dCurPage=0; $('drillPanel').style.display='none'; buildCharts(RFiltered,0); updateBC(); saveState(); }
 function drillUp(){
-  if(dLevel===2){ dLevel=1;dF2=null;dCurPage=0; $('drillPanel').style.display='none'; const{xI}=gCtrl(); buildCharts(RFiltered.filter(r=>keyEq(r,xI,dF1)),1); }
+  const{xI,x2I}=gCtrl();
+  if(dLevel===2){ dLevel=1;dF2=null; showDrillTbl(RFiltered.filter(r=>keyEq(r,xI,dF1))); }
   else if(dLevel===1){ resetDrills(); }
   updateBC();
 }
+function closeDrillList(){ $('drillPanel').style.display='none'; }
 function drillClick(clicked,level,rows){
   const{xI,x2I}=gCtrl();
-  if(level===0){ dLevel=1;dF1=clicked; buildCharts(rows.filter(r=>keyEq(r,xI,clicked)),1); $('drillPanel').style.display='none'; }
-  else { dLevel=2;dF2=clicked; dRows=rows.filter(r=>keyEq(r,x2I,clicked)); dCurPage=0; showDrillTbl(); }
+  if(level===0){
+    dLevel=1; dF1=clicked; dF2=null;
+    const sub=rows.filter(r=>keyEq(r,xI,clicked));
+    if(x2I>=0) buildCharts(sub,1);       // graphiques au niveau 2…
+    else updateBC();
+    showDrillTbl(sub);                     // …et la liste des missions tout de suite
+  } else {
+    dLevel=2; dF2=clicked;
+    showDrillTbl(rows.filter(r=>keyEq(r,x2I,clicked)));
+  }
   updateBC();
 }
-function showDrillTbl(){
-  const{xI,x2I}=gCtrl();
+function showDrillTbl(rows){
+  const{xI,x2I,yI}=gCtrl();
+  dRows=rows; dCurPage=0; $('dSearch').value='';
+  const parts=[`${lbl(H[xI])} = « ${dF1} »`]; if(dF2!==null&&x2I>=0) parts.push(`${lbl(H[x2I])} = « ${dF2} »`);
+  $('drillTitle').textContent='Missions : '+parts.join('  ·  ');
   $('drillPanel').style.display='';
-  $('drillTitle').textContent=`${lbl(H[xI])} = « ${dF1} »  ·  ${lbl(H[x2I])} = « ${dF2} »  —  ${dRows.length.toLocaleString('fr-FR')} lignes`;
   renderDrillTbl();
+  $('drillPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
+const KEY_COLS=['No_OM','Nom_du_voyageur','Orga','Statut_OM','Type_OM','Destinantion_OD','Date_depart','Date_fin','Mode_principal','Cout_total','CO2e_kg'];
+let dSort={c:-1,d:-1};
+function drillCols(){
+  if($('dCols').value==='all') return H.map((_,i)=>i);
+  const{xI,x2I,yI}=gCtrl();
+  const names=[...KEY_COLS.slice(0,9),H[xI],x2I>=0?H[x2I]:null,H[yI],...KEY_COLS.slice(9)];
+  return [...new Set(names)].filter(n=>n&&H.includes(n)).map(n=>H.indexOf(n));
+}
+function drillFiltered(){
+  const q=$('dSearch').value.trim().toLowerCase();
+  let rows=q?dRows.filter(r=>r.some((v,i)=>String(fmtByCol(v,i)).toLowerCase().includes(q))):[...dRows];
+  if(dSort.c>=0){ const c=dSort.c; rows.sort((a,b)=>{
+    if(isDateCol(c)){ const x=toDate(a[c]),y=toDate(b[c]); return ((x?x.getTime():0)-(y?y.getTime():0))*dSort.d; }
+    const x=num(a[c]),y=num(b[c]); if(x!==null||y!==null) return ((x??-Infinity)-(y??-Infinity))*dSort.d;
+    return String(a[c]).localeCompare(String(b[c]),'fr',{numeric:true})*dSort.d; }); }
+  return rows;
+}
+function dSortBy(c){ if(dSort.c===c) dSort.d*=-1; else dSort={c,d:isNum(c)||isCompteur(c)?-1:1}; dCurPage=0; renderDrillTbl(); }
 function renderDrillTbl(){
-  const s=dCurPage*PS,e=Math.min(s+PS,dRows.length);
-  let h='<thead><tr>'+H.map(c=>`<th>${esc(lbl(c))}</th>`).join('')+'</tr></thead><tbody>';
-  dRows.slice(s,e).forEach(r=>{ h+='<tr>'+r.map((v,i)=>`<td>${esc(fmtByCol(v,i))}</td>`).join('')+'</tr>'; });
+  const{yI}=gCtrl(), cols=drillCols(), rows=drillFiltered();
+  const s=dCurPage*PS,e=Math.min(s+PS,rows.length);
+  const tot=rows.reduce((a,r)=>a+(num(r[yI])||0),0);
+  $('drillSum').innerHTML=`<b>${rows.length.toLocaleString('fr-FR')}</b> mission${rows.length>1?'s':''} · ${esc(lbl(H[yI]))} : <b>${Math.round(tot).toLocaleString('fr-FR')}${isNum(yI)?' €':(UNITS[H[yI]]||'')}</b>`+
+    (rows.length?` · moyenne ${Math.round(tot/rows.length).toLocaleString('fr-FR')}`:'')+
+    (gristMode?' · <span class="muted">clic sur une ligne : l\'OM est sélectionné dans Grist</span>':'');
+  let h='<thead><tr>'+cols.map(i=>`<th class="${dSort.c===i?(dSort.d>0?'sa':'sd'):''}" onclick="dSortBy(${i})">${esc(lbl(H[i]))}</th>`).join('')+'</tr></thead><tbody>';
+  rows.slice(s,e).forEach((r,k)=>{ h+=`<tr class="clk" onclick="openInGrist(${r._id??'null'})">`+cols.map(i=>{ let v=fmtByCol(r[i],i); if((isNum(i)||isCompteur(i))&&v!=='') v=Number(v).toLocaleString('fr-FR'); return `<td title="${esc(v)}"${isNum(i)||isCompteur(i)?' style="text-align:right"':''}>${esc(v)}</td>`; }).join('')+'</tr>'; });
   $('drillTable').innerHTML=h+'</tbody>';
-  const t=Math.max(1,Math.ceil(dRows.length/PS));
-  $('dPagerInfo').textContent=(dRows.length?s+1:0)+'–'+e+' / '+dRows.length+' · p.'+(dCurPage+1)+'/'+t;
+  const t=Math.max(1,Math.ceil(rows.length/PS));
+  $('dPagerInfo').textContent=(rows.length?s+1:0)+'–'+e+' / '+rows.length+' · p.'+(dCurPage+1)+'/'+t;
   $('dPrev').disabled=dCurPage===0; $('dNext').disabled=dCurPage>=t-1;
 }
-function dPage(d){ dCurPage=Math.max(0,Math.min(dCurPage+d,Math.ceil(dRows.length/PS)-1)); renderDrillTbl(); }
+function openInGrist(id){
+  if(!gristMode||id===null||typeof grist==='undefined') return;
+  try{ const p=grist.setCursorPos&&grist.setCursorPos({rowId:id}); if(p&&p.catch) p.catch(()=>{}); }catch(e){}
+}
+function dPage(d){ dCurPage=Math.max(0,Math.min(dCurPage+d,Math.ceil(drillFiltered().length/PS)-1)); renderDrillTbl(); }
 function exportDrill(){
-  const rows=[H,...dRows.map(r=>r.map((v,i)=>fmtByCol(v,i)))];
+  const cols=drillCols();
+  const rows=[cols.map(i=>H[i]),...drillFiltered().map(r=>cols.map(i=>fmtByCol(r[i],i)))];
   const csv='﻿'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');
-  const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv); a.download='drill.csv'; a.click();
+  const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv); a.download='missions_'+String(dF1).replace(/[^\w-]+/g,'_').slice(0,40)+(dF2!==null?'_'+String(dF2).replace(/[^\w-]+/g,'_').slice(0,30):'')+'.csv'; a.click();
 }
 function updateBC(){
   if(!H.length) return;
   const{xI,x2I}=gCtrl();
   let p=[`<a class="${dLevel===0?'cur':''}" onclick="resetDrills()">Vue d'ensemble</a>`];
   if(dF1!==null) p.push(`<span class="bc-sep">›</span><a class="${dLevel===1?'cur':''}" onclick="drillUp()">${esc(lbl(H[xI]))} = « ${esc(dF1)} »</a>`);
-  if(dF2!==null) p.push(`<span class="bc-sep">›</span><a class="cur">${esc(lbl(H[x2I]))} = « ${esc(dF2)} »</a>`);
+  if(dF2!==null&&x2I>=0) p.push(`<span class="bc-sep">›</span><a class="cur">${esc(lbl(H[x2I]))} = « ${esc(dF2)} »</a>`);
   $('bc').innerHTML=p.join('');
 }
 
@@ -1272,26 +1329,30 @@ function renderCarbon(){
     {l:'Part de l\'avion',v:pct(avionKg),s:'des émissions'},
   ];
   const tbl=(head,body)=>`<div class="tbl-wrap"><div style="max-height:300px;overflow:auto"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></div>`;
-  const modeRows=modes.map(([k,o])=>`<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${MODE_COLORS[k]||'#888'};margin-right:6px"></span>${esc(k)}</td><td>${o.n}</td><td>${Math.round(o.km).toLocaleString('fr-FR')}</td><td>${fmtKg(o.kg)}</td><td>${pct(o.kg)}</td></tr>`).join('');
-  const orgaRows=oi>=0?by(oi).map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}</td><td>${fmtKg(o.kg)}</td><td>${fmtKg(o.kg/o.n)}</td><td>${pct(o.kg)}</td></tr>`).join(''):'';
-  const destRows=by(di).slice(0,20).map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}</td><td>${Math.round(o.km/o.n).toLocaleString('fr-FR')}</td><td>${fmtKg(o.kg)}</td><td>${pct(o.kg)}</td></tr>`).join('');
+  const orgas=oi>=0?by(oi):[], dests=by(di).slice(0,20);
+  coGroups={mode:{idx:iM,label:'Mode',keys:modes.map(m=>m[0])},orga:{idx:oi,label:'Orga',keys:orgas.map(m=>m[0])},dest:{idx:di,label:'Destination',keys:dests.map(m=>m[0])}};
+  if(coFilter&&!coGroups[coFilter.kind].keys.includes(coFilter.key)) coFilter=null;
+  const sel=(kind,k)=>coFilter&&coFilter.kind===kind&&coFilter.key===k?' style="background:var(--bll);font-weight:600"':'';
+  const modeRows=modes.map(([k,o],i)=>`<tr class="clk" onclick="coFilterBy('mode',${i})"${sel('mode',k)}><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${MODE_COLORS[k]||'#888'};margin-right:6px"></span>${esc(k)}</td><td>${o.n}</td><td>${Math.round(o.km).toLocaleString('fr-FR')}</td><td>${fmtKg(o.kg)}</td><td>${pct(o.kg)}</td></tr>`).join('');
+  const orgaRows=orgas.map(([k,o],i)=>`<tr class="clk" onclick="coFilterBy('orga',${i})"${sel('orga',k)}><td>${esc(k)}</td><td>${o.n}</td><td>${fmtKg(o.kg)}</td><td>${fmtKg(o.kg/o.n)}</td><td>${pct(o.kg)}</td></tr>`).join('');
+  const destRows=dests.map(([k,o],i)=>`<tr class="clk" onclick="coFilterBy('dest',${i})"${sel('dest',k)}><td>${esc(k)}</td><td>${o.n}</td><td>${Math.round(o.km/o.n).toLocaleString('fr-FR')}</td><td>${fmtKg(o.kg)}</td><td>${pct(o.kg)}</td></tr>`).join('');
   const exclTxt=Object.entries(excl).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(k)} : <b>${n}</b>`).join(' · ');
 
   res.innerHTML=`
     <div class="stats-grid">${kpis.map(k=>`<div class="stat-card"><div class="stat-label">${k.l}</div><div class="stat-val">${k.v}</div><div class="stat-sub">${k.s}</div></div>`).join('')}</div>
     ${exclTxt?`<div class="card" style="font-size:12px;color:var(--tx2);padding:10px 14px"><b>Non comptabilisés :</b> ${exclTxt}</div>`:''}
     <div class="ch-grid">
-      <div class="ch-card"><div class="ch-hd"><span class="ch-title">Répartition par mode</span></div><canvas id="coPie"></canvas></div>
+      <div class="ch-card"><div class="ch-hd"><span class="ch-title">Répartition par mode</span><span class="muted" style="font-size:11px">clic → missions</span></div><canvas id="coPie"></canvas></div>
       <div class="ch-card"><div class="ch-hd"><span class="ch-title">Par mode de transport</span></div>${tbl(['Mode','Missions','km','CO₂e','Part'],modeRows)}</div>
       ${oi>=0?`<div class="ch-card"><div class="ch-hd"><span class="ch-title">Par Orga</span></div>${tbl(['Orga','Missions','CO₂e','Moy./mission','Part'],orgaRows)}</div>`:''}
       <div class="ch-card"><div class="ch-hd"><span class="ch-title">Top 20 destinations</span></div>${tbl(['Destination','Missions','km / mission','CO₂e','Part'],destRows)}</div>
     </div>
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-        <div class="card-title" style="margin:0">Détail par voyage</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="card-title" style="margin:0">Détail par voyage</div><span id="coFilterChip"></span><span class="muted" style="font-size:11px">Cliquez une ligne des tableaux ci-dessus ou une part du donut pour filtrer</span></div>
         <button class="btn sm" onclick="exportCarbon()">⬇ CSV</button>
       </div>
-      <div class="tbl-wrap"><div style="max-height:420px;overflow:auto"><table id="coTable"></table></div>
+      <div class="tbl-wrap" id="coDetail" style="scroll-margin-top:10px"><div style="max-height:420px;overflow:auto"><table id="coTable"></table></div>
         <div class="pager"><span class="pager-info" id="coPagerInfo"></span><button class="btn sm" id="coPrev" onclick="coGo(-1)">←</button><button class="btn sm" id="coNext" onclick="coGo(1)">→</button></div>
       </div>
     </div>`;
@@ -1300,7 +1361,10 @@ function renderCarbon(){
     if(CO.co){ CO.co.destroy(); CO.co=null; }
     CO.co=new Chart($('coPie').getContext('2d'),{type:'doughnut',
       data:{labels:modes.map(m=>m[0]),datasets:[{data:modes.map(m=>Math.round(m[1].kg)),backgroundColor:modes.map(m=>MODE_COLORS[m[0]]||'#888'),borderWidth:0}]},
-      options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'right',labels:{font:{size:11}}},tooltip:{callbacks:{label:c=>`${c.label} : ${fmtKg(c.parsed)} (${pct(c.parsed)})`}}}}});
+      options:{responsive:true,maintainAspectRatio:true,
+        onClick:(_,els)=>{ if(els.length) coFilterBy('mode',els[0].index); },
+        onHover:(e,els)=>{ e.native&&(e.native.target.style.cursor=els.length?'pointer':'default'); },
+        plugins:{legend:{position:'right',labels:{font:{size:11}}},tooltip:{callbacks:{label:c=>`${c.label} : ${fmtKg(c.parsed)} (${pct(c.parsed)})`}}}}});
   }
   coRows=rows; coPage=0; renderCarbonTable();
 }
@@ -1310,11 +1374,22 @@ const CO_COLS=[
   {k:'date',t:'Date départ',c:'Date_depart',date:true},{k:'mode',t:'Mode',c:'Mode_principal'},
   {k:'km',t:'Distance (km)',c:'Distance_km',n:true},{k:'kg',t:'kg CO₂e',c:'CO2e_kg',n:true},
 ];
+let coFilter=null, coGroups={};
+function coFilterBy(kind,i){
+  const g=coGroups[kind], key=g&&g.keys[i]; if(key===undefined) return;
+  coFilter=(coFilter&&coFilter.kind===kind&&coFilter.key===key)?null:{kind,key};
+  renderCarbon();
+  if(coFilter) $('coDetail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function coVisibleRows(){
+  if(!coFilter) return coRows;
+  const g=coGroups[coFilter.kind]; return coRows.filter(r=>(String(r[g.idx]??'').trim()||'(vide)')===coFilter.key);
+}
 function coVal(r,col){ if(col.f) return col.f(r); const i=H.indexOf(col.c); return i>=0?r[i]:''; }
 function coSortBy(k){ if(coSort.k===k) coSort.d*=-1; else coSort={k,d:CO_COLS.find(c=>c.k===k).n?-1:1}; coPage=0; renderCarbonTable(); }
 function coSorted(){
   const col=CO_COLS.find(c=>c.k===coSort.k);
-  return [...coRows].sort((a,b)=>{
+  return [...coVisibleRows()].sort((a,b)=>{
     const x=coVal(a,col), y=coVal(b,col);
     if(col.n){ const nx=x===''?-Infinity:x, ny=y===''?-Infinity:y; return (nx-ny)*coSort.d; }
     if(col.date){ const dx=toDate(x), dy=toDate(y); return ((dx?dx.getTime():0)-(dy?dy.getTime():0))*coSort.d; }
@@ -1326,13 +1401,17 @@ function renderCarbonTable(){
   const rows=coSorted(), s=coPage*PS, e=Math.min(s+PS,rows.length);
   const cols=CO_COLS.filter(c=>c.f||H.includes(c.c));
   let h='<thead><tr>'+cols.map(c=>`<th class="${coSort.k===c.k?(coSort.d>0?'sa':'sd'):''}" onclick="coSortBy('${c.k}')">${c.t}</th>`).join('')+'</tr></thead><tbody>';
-  rows.slice(s,e).forEach(r=>{ h+='<tr>'+cols.map(c=>{ let v=coVal(r,c); if(c.date){const d=toDate(v);v=d?d.toLocaleDateString('fr-FR'):'';} else if(c.n&&v!=='') v=Number(v).toLocaleString('fr-FR'); return `<td title="${esc(v)}"${c.n?' style="text-align:right"':''}>${esc(v)}</td>`; }).join('')+'</tr>'; });
+  const chip=$('coFilterChip');
+  if(chip){ if(coFilter){ const g=coGroups[coFilter.kind]; const kg=rows.reduce((a,r)=>a+(num(r[H.indexOf('CO2e_kg')])||0),0);
+      chip.innerHTML=`<span class="co-filter" onclick="coFilter=null;renderCarbon()" title="Retirer le filtre">${esc(g.label)} = ${esc(coFilter.key)} · ${rows.length} missions · ${fmtKg(kg)} ✕</span>`; }
+    else chip.innerHTML=''; }
+  rows.slice(s,e).forEach(r=>{ h+=`<tr class="clk" onclick="openInGrist(${r._id??'null'})">`+cols.map(c=>{ let v=coVal(r,c); if(c.date){const d=toDate(v);v=d?d.toLocaleDateString('fr-FR'):'';} else if(c.n&&v!=='') v=Number(v).toLocaleString('fr-FR'); return `<td title="${esc(v)}"${c.n?' style="text-align:right"':''}>${esc(v)}</td>`; }).join('')+'</tr>'; });
   el.innerHTML=h+'</tbody>';
   const t=Math.max(1,Math.ceil(rows.length/PS));
   $('coPagerInfo').textContent=(rows.length?s+1:0)+'–'+e+' / '+rows.length+' · p.'+(coPage+1)+'/'+t;
   $('coPrev').disabled=coPage===0; $('coNext').disabled=coPage>=t-1;
 }
-function coGo(d){ coPage=Math.max(0,Math.min(coPage+d,Math.ceil(coRows.length/PS)-1)); renderCarbonTable(); }
+function coGo(d){ coPage=Math.max(0,Math.min(coPage+d,Math.ceil(coVisibleRows().length/PS)-1)); renderCarbonTable(); }
 function exportCarbon(){
   const cols=CO_COLS.filter(c=>c.f||H.includes(c.c));
   const lines=[cols.map(c=>c.t),...coSorted().map(r=>cols.map(c=>{ let v=coVal(r,c); if(c.date){const d=toDate(v);v=d?d.toLocaleDateString('fr-FR'):'';} else if(c.n&&v!=='') v=String(v).replace('.',','); return v; }))];
