@@ -120,6 +120,7 @@ canvas{max-height:240px;cursor:pointer}
   <div class="tab" onclick="go('pivot')">TCD</div>
   <div class="tab" onclick="go('charts')">Graphiques</div>
   <div class="tab" onclick="go('map');initMap()">Carte</div>
+  <div class="tab" onclick="go('carbon')">Bilan carbone</div>
 </div>
 <div class="filter-bar" id="filterBar" style="display:none">
   <span class="filter-bar-label">Orga :</span>
@@ -251,6 +252,27 @@ canvas{max-height:240px;cursor:pointer}
     </div>
   </div>
 
+  <div class="panel" id="panel-carbon">
+    <div class="card">
+      <div class="card-title">Paramètres du calcul — méthode ADEME Impact CO₂</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        <div><label>Ville de départ par défaut</label><input type="text" id="coOrigin" style="width:220px" placeholder="ex : Paris, FRANCE" onchange="carbonCfgChanged()"></div>
+        <div><label>Type de train</label><select id="coTrain" onchange="carbonCfgChanged()"><option value="tgv">TGV (2,93 g/km)</option><option value="intercites">Intercités (8,98 g/km)</option></select></div>
+        <div><label>Voiture de location</label><select id="coCar" onchange="carbonCfgChanged()"><option value="thermique">Thermique (142 g/km)</option><option value="electrique">Électrique (67 g/km)</option></select></div>
+        <div><label>Trajet</label><select id="coAR" onchange="carbonCfgChanged()"><option value="1">Aller-retour (× 2)</option><option value="0">Aller simple</option></select></div>
+        <div><label>OM annulés</label><select id="coAnnul" onchange="carbonCfgChanged()"><option value="1">Exclure</option><option value="0">Inclure</option></select></div>
+        <button class="btn primary sm" onclick="computeCarbon()">Calculer le bilan</button>
+        <span id="coStatus" style="font-size:12px;color:var(--tx3)"></span>
+      </div>
+      <div class="gbar"><div class="gfill" id="coFill" style="width:0%"></div></div>
+      <details style="margin-top:8px"><summary style="font-size:12px;cursor:pointer;color:var(--tx2)">Ville de départ propre à chaque Orga (facultatif — vide = ville par défaut)</summary>
+        <div id="coOrigins" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;margin-top:8px"></div>
+      </details>
+    </div>
+    <div id="coResult"></div>
+    <div class="card"><div class="card-title">Méthode et hypothèses</div><div id="coMethod" style="font-size:12px;color:var(--tx2);line-height:1.65"></div></div>
+  </div>
+
   <div class="panel" id="panel-map">
     <div class="card" style="padding:10px 14px">
       <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
@@ -285,12 +307,15 @@ const EXCLU_KEYS = new Set(['No_OM']);
 const COMPTEUR_KEYS = new Set([
   'Trajets_train','Trajets_avion','Locations_voiture','Nombre_de_nuit',
   'Duree_jours',                      // ƒ calculé par le widget
+  'Distance_km','CO2e_kg',            // ƒ bilan carbone
 ]);
 // Texte libre / codes quasi uniques : inutiles en Lignes/Colonnes (1 ligne par valeur)
 const TEXTE_LIBRE_KEYS = new Set(['Objet_OM','Remarque','Matricule','No_cde_SIFAC','No_rc_SIFAC']);
 // Colonnes date brutes : on passe par Mois_depart / Annee_depart à la place
 const DATE_RE = /(^|_)(date|dte)(_|$)|realise/i;
 // Catégories à trier dans l'ordre naturel (chronologique) plutôt que par montant
+// Unités affichées dans le TCD
+const UNITS = {CO2e_kg:' kg', Distance_km:' km', Duree_jours:' j'};
 const ORDERED_KEYS = new Set(['Mois_depart','Annee_depart']);
 
 let DERIVED = new Set();  // colonnes réellement créées par le widget
@@ -350,6 +375,7 @@ function collectState(){
     charts:{ x:selCol('cX'), x2:selCol('cX2'), y:selCol('cY'), lim:$('cLim').value },
     map:{ col:selCol('mapCol') },
     views: customViews,
+    carbon: (readCarbonUI(), {...carbonCfg, originByOrga:{...carbonCfg.originByOrga}}),
   };
 }
 function pickInitialState(){
@@ -409,6 +435,8 @@ function enrich(){
     });
   }
   if(costIdx.length) add('Cout_total',r=>Math.round(costIdx.reduce((s,i)=>s+(num(r[i])||0),0)*100)/100);
+  // Bilan carbone : recalcul immédiat à partir du cache des coordonnées
+  if(carbonCfg.done) fillCarbon(cachedCoord);
 }
 function fmtByCol(v,i){
   if(v===''||v===null||v===undefined) return '';
@@ -460,6 +488,7 @@ function refreshAllTabs(){
   doFilter();
   buildPivot();
   resetDrills();
+  renderCarbon();
   saveState();
 }
 
@@ -489,11 +518,13 @@ function initGrist(){
 }
 function ingest(records){
   // Grist renvoie TOUTES les lignes à chaque modification : on garde l'état courant
-  const prev=booted?collectState():null;
+  const st=booted?collectState():pickInitialState();
+  applyCarbonState(st);
   H=Object.keys(records[0]).filter(k=>k!=='id'&&!k.startsWith('_')&&!k.startsWith('gristHelper_'));
   R=records.map(r=>H.map(h=>r[h]!==undefined&&r[h]!==null?r[h]:''));
   enrich();
-  renderAll(prev||pickInitialState());
+  renderAll(st);
+  maybeComputeCarbon();
 }
 
 function loadDemo(){
@@ -504,7 +535,7 @@ function loadDemo(){
      'No_cde_SIFAC','No_rc_SIFAC','Destinantion_OD','Orga','Centre_de_cout','EOTP',
      'Trajets_train','Total_train','Trajets_avion','Total_avion','Locations_voiture',
      'Total_location','Nombre_de_nuit','Total_hebergement','Remarque'];
-  const st=['Temps validés','Clôturé validé','Validé','Annulé','Archivé validé'];
+  const stOM=['Temps validés','Clôturé validé','Validé','Annulé','Archivé validé'];
   const ds=['Paris, FRANCE','Lyon, FRANCE','Montpellier, FRANCE','Bordeaux, FRANCE','Toulouse, FRANCE','Rennes, FRANCE','Berlin, ALLEMAGNE','Madrid, ESPAGNE'];
   const og=['UNI-0496 MTS','UNI-0050 LBE','UNI-1334 AGAP','UNI-1114 EMMAH','UNI-0459 BAP'];
   R=Array.from({length:300},(_,i)=>{
@@ -516,7 +547,7 @@ function loadDemo(){
     ['ADEL Karine','AWAD Yara','MARTIN Pierre','DUPONT Marie'][i%4],
     '000501'+String(4860+i).padStart(4,'0'),
     ['Non','Oui'][i%3===0?1:0],['STANDARD','SANS FRAIS'][i%7===0?1:0],
-    ['ONLINE','','OFFLINE'][i%3], st[i%5],
+    ['ONLINE','','OFFLINE'][i%3], stOM[i%5],
     ['NON','OUI'][i%3===0?1:0], ['','Validé'][i%4===0?1:0],
     i%6===0?0:Math.round(Math.random()*600),
     '2025-03-'+String(1+i%28).padStart(2,'0')+'T10:00:00.000Z',
@@ -528,8 +559,11 @@ function loadDemo(){
     Math.floor(Math.random()*2), i%5===0?0:Math.round(Math.random()*950),
     0,0, len, len===0?0:Math.round(len*(70+Math.random()*60)), ''
   ];});
+  const st=pickInitialState();
+  applyCarbonState(st);
   enrich();
-  renderAll(pickInitialState());
+  renderAll(st);
+  maybeComputeCarbon();
 }
 
 function renderAll(st){
@@ -538,12 +572,15 @@ function renderAll(st){
   $('topBadge').textContent=R.length.toLocaleString('fr-FR')+' enregistrements'+(gristMode?'':' (démo)');
   $('lastUpdate').textContent='Mis à jour '+new Date().toLocaleTimeString('fr-FR');
   if(st&&st.views) customViews=st.views;
+  applyCarbonState(st);
   buildFilterBar(st&&st.orgaExcl);
   buildOverview();
   buildTableControls(st&&st.table);
   buildPivotUI(st&&st.pivot);
   buildChartControls(st&&st.charts);
   buildMapControls(st&&st.map);
+  renderCarbonControls();
+  renderCarbon();
   go((st&&st.tab)||curTab||'overview');
   restoring=false; booted=true;
   if(curTab==='map') initMap();
@@ -557,6 +594,7 @@ function go(t){
   const tb=document.querySelector(`.tab[onclick*="'${t}'"]`); if(tb) tb.classList.add('active');
   const pn=$('panel-'+t); if(pn) pn.classList.add('active');
   if(t==='map'&&leafMap) setTimeout(()=>leafMap.invalidateSize(),50);
+  if(t==='carbon'&&booted&&!restoring) renderCarbon();
   saveState();
 }
 
@@ -668,6 +706,15 @@ const PRESETS=[
   {id:'top_voy', name:'Top voyageurs (coût cumulé)',
    q:'Qui sont les plus gros voyageurs en montant ?',
    r:['Nom_du_voyageur'], c:[], v:'Cout_total', agg:'sum', heat:'all', disp:'val'},
+  {id:'co2_orga_mode', name:'Bilan carbone : CO₂e par Orga × mode de transport',
+   q:'Quelle entité émet le plus, et quel mode de transport pèse le plus ? (onglet Bilan carbone à calculer d\'abord)',
+   r:['Orga'], c:['Mode_principal'], v:'CO2e_kg', agg:'sum', heat:'row', disp:'val'},
+  {id:'co2_mois', name:'Bilan carbone : CO₂e par mois de départ',
+   q:'Évolution des émissions dans l\'année, par mode.',
+   r:['Mois_depart'], c:['Mode_principal'], v:'CO2e_kg', agg:'sum', heat:'all', disp:'val'},
+  {id:'co2_dest', name:'Bilan carbone : CO₂e moyen d\'une mission par destination',
+   q:'Les destinations les plus émettrices par mission.',
+   r:['Destinantion_OD'], c:[], v:'CO2e_kg', agg:'avgnz', heat:'all', disp:'val'},
   {id:'cc', name:'Coût par Orga et centre de coût',
    q:'Ventilation budgétaire fine : entité puis centre de coût.',
    r:['Orga','Centre_de_cout'], c:[], v:'Cout_total', agg:'sum', heat:'all', disp:'val'},
@@ -831,6 +878,7 @@ function buildPivot(){
 
   const rFields=pvR.map(x=>+x.idx), cFields=pvC.map(x=>+x.idx), vField=pvV[0].idx;
   const isMoney=vField!=='_count'&&isNum(+vField)&&agg!=='count';
+  const unit=isMoney?' €':(vField!=='_count'&&agg!=='count'&&UNITS[H[+vField]])||'';
   const keyOf=(r,fs)=>fs.map(i=>{const s=String(r[i]??'').trim();return s||'(vide)';}).join(' | ');
 
   const map={},rKs=new Set(),cKs=new Set();
@@ -867,7 +915,7 @@ function buildPivot(){
 
   const show=(v,rk,ck,kind)=>{
     if(v===null||v===undefined) return '<span class="muted">–</span>';
-    if(disp==='val') return fmtN(v,agg)+(isMoney?' €':'');
+    if(disp==='val') return fmtN(v,agg)+unit;
     let base;
     if(disp==='pctTot') base=grand;
     else if(disp==='pctRow') base=(kind==='colTot'||kind==='grand')?grand:rTot[rk];
@@ -1074,6 +1122,235 @@ async function reloadMap(){
   results.slice(0,50).forEach(({place,count},i)=>{ th+=`<tr><td>${i+1}</td><td>${esc(place)}</td><td>${count.toLocaleString('fr-FR')}</td><td>${(count/tot*100).toFixed(1)}%</td></tr>`; });
   $('mapTable').innerHTML=th+'</tbody>';
   $('mapTblWrap').style.display='';
+}
+
+// ══════════════════════════════════════════════════════
+// BILAN CARBONE — facteurs ADEME Impact CO₂ (impactco2.fr/outils/transport)
+// g CO₂e par km et par personne, construction + usage (+ traînées pour l'avion)
+// ══════════════════════════════════════════════════════
+const EF_AVION=[  // tranche choisie selon la distance d'un aller
+  {max:1000,    g:225, name:'Avion trajet court (≤ 1 000 km)'},
+  {max:2000,    g:185, name:'Avion trajet moyen (1 000–2 000 km)'},
+  {max:5000,    g:167, name:'Avion trajet moyen à long (2 000–5 000 km)'},
+  {max:Infinity,g:178, name:'Avion trajet long (> 5 000 km)'},
+];
+const EF={
+  tgv:{g:2.93,name:'TGV'}, intercites:{g:8.98,name:'Intercités'},
+  thermique:{g:142,name:'Voiture thermique'}, electrique:{g:67,name:'Voiture électrique'},
+};
+// Passage distance à vol d'oiseau → distance réelle (hypothèses, modifiables ici)
+const DETOUR={avionPlusKm:95, train:1.2, voiture:1.3};
+const CARBON_COLS=['Mode_principal','Distance_km','CO2e_kg'];
+const MODE_COLORS={'Avion':'#B52626','Train':'#1A7A4A','Voiture':'#B85C00'};
+let carbonCfg={origin:'Paris, FRANCE',cfgV:2,originByOrga:{},train:'tgv',car:'thermique',ar:true,exclAnnul:true,done:false};
+let carbonUIReady=false, carbonBusy=false, carbonPending=false, coPage=0, coSort={k:'kg',d:-1}, coRows=[];
+
+function applyCarbonState(st){
+  if(!st||!st.carbon) return;
+  const c={...st.carbon};
+  // Migration : l'ancienne valeur par défaut (Montpellier) devient Paris
+  if(!c.cfgV){ if(c.origin==='Montpellier, FRANCE') c.origin='Paris, FRANCE'; c.cfgV=2; }
+  carbonCfg={...carbonCfg,...c,originByOrga:{...(c.originByOrga||{})}};
+}
+function readCarbonUI(){
+  if(!carbonUIReady) return;
+  carbonCfg.origin=$('coOrigin').value.trim();
+  carbonCfg.train=$('coTrain').value; carbonCfg.car=$('coCar').value;
+  carbonCfg.ar=$('coAR').value==='1'; carbonCfg.exclAnnul=$('coAnnul').value==='1';
+  document.querySelectorAll('#coOrigins input').forEach(inp=>{
+    const v=inp.value.trim(); if(v) carbonCfg.originByOrga[inp.dataset.orga]=v; else delete carbonCfg.originByOrga[inp.dataset.orga];
+  });
+}
+function renderCarbonControls(){
+  $('coOrigin').value=carbonCfg.origin||'';
+  setSel('coTrain',carbonCfg.train); setSel('coCar',carbonCfg.car);
+  $('coAR').value=carbonCfg.ar?'1':'0'; $('coAnnul').value=carbonCfg.exclAnnul?'1':'0';
+  $('coOrigins').innerHTML=orgaValues.map(o=>`<div><label>${esc(o)}</label><input type="text" data-orga="${esc(o)}" value="${esc(carbonCfg.originByOrga[o]||'')}" placeholder="${esc(carbonCfg.origin||'Ville, PAYS')}" style="width:100%" onchange="carbonCfgChanged()"></div>`).join('')
+    ||'<div class="muted" style="font-size:12px">Pas de colonne Orga.</div>';
+  carbonUIReady=true;
+}
+function carbonCfgChanged(){ readCarbonUI(); saveState(); if(carbonCfg.done) computeCarbon(); }
+
+function haversine(a,b){
+  const t=x=>x*Math.PI/180, dLat=t(b.lat-a.lat), dLng=t(b.lng-a.lng);
+  const h=Math.sin(dLat/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dLng/2)**2;
+  return 2*6371*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+function cachedCoord(p){ const k=String(p).toLowerCase().trim(); return Object.prototype.hasOwnProperty.call(geoCache,k)?(geoCache[k]||false):undefined; }
+function destColIdx(){ return H.findIndex(h=>/destin/i.test(h)&&!CARBON_COLS.includes(h)); }
+function originOf(r,oi){ const o=oi>=0?String(r[oi]||'').trim():''; return (carbonCfg.originByOrga[o]||carbonCfg.origin||'').trim(); }
+function mainMode(r){
+  const g=n=>{ const i=H.indexOf(n); return i>=0?(num(r[i])||0):0; };
+  if(g('Trajets_avion')>0||g('Total_avion')>0) return 'avion';
+  if(g('Trajets_train')>0||g('Total_train')>0) return 'train';
+  if(g('Locations_voiture')>0||g('Total_location')>0) return 'voiture';
+  return null;
+}
+function carbonPlaces(){
+  const di=destColIdx(), oi=H.indexOf('Orga'), set=new Set();
+  if(di<0) return [];
+  R.forEach(r=>{ const d=String(r[di]||'').trim(); if(d) set.add(d); const o=originOf(r,oi); if(o) set.add(o); });
+  return [...set];
+}
+// Écrit Mode_principal / Distance_km / CO2e_kg dans chaque ligne. getCoord(p) → {lat,lng} | false (introuvable) | undefined (pas encore géocodé)
+function fillCarbon(getCoord){
+  const di=destColIdx(); if(di<0) return;
+  CARBON_COLS.forEach(c=>{ if(!H.includes(c)){ H.push(c); DERIVED.add(c); R.forEach(r=>r.push('')); } });
+  const iM=H.indexOf('Mode_principal'), iD=H.indexOf('Distance_km'), iK=H.indexOf('CO2e_kg');
+  const oi=H.indexOf('Orga'), si=H.indexOf('Statut_OM'), k=carbonCfg.ar?2:1;
+  R.forEach(r=>{
+    let mode, dist='', kg='';
+    const m=mainMode(r), dest=String(r[di]||'').trim(), orig=originOf(r,oi);
+    const cO=orig?getCoord(orig):false, cD=dest?getCoord(dest):false;
+    if(carbonCfg.exclAnnul&&si>=0&&/annul/i.test(String(r[si]))) mode='Exclu : OM annulé';
+    else if(!m) mode='Non déterminé : aucun transport réservé';
+    else if(!dest) mode='Non calculé : destination vide';
+    else if(cO===undefined||cD===undefined) mode='Non calculé : géocodage en attente';
+    else if(!cO) mode='Non calculé : ville de départ introuvable';
+    else if(!cD) mode='Non calculé : destination introuvable';
+    else {
+      const d=haversine(cO,cD); let one=0, g;
+      if(m==='avion'){ one=d<1?0:d+DETOUR.avionPlusKm; g=EF_AVION.find(e=>one<=e.max).g; mode='Avion'; }
+      else if(m==='train'){ one=d*DETOUR.train; g=EF[carbonCfg.train].g; mode='Train'; }
+      else { one=d*DETOUR.voiture; g=EF[carbonCfg.car].g; mode='Voiture'; }
+      dist=Math.round(one*k); kg=Math.round(one*k*g/100)/10;
+    }
+    r[iM]=mode; r[iD]=dist; r[iK]=kg;
+  });
+}
+function maybeComputeCarbon(){
+  if(carbonCfg.done&&carbonPlaces().some(p=>cachedCoord(p)===undefined)) computeCarbon();
+}
+async function computeCarbon(){
+  if(carbonBusy){ carbonPending=true; return; }
+  readCarbonUI();
+  if(destColIdx()<0){ $('coStatus').textContent='Aucune colonne destination trouvée.'; return; }
+  if(!carbonCfg.origin&&!Object.keys(carbonCfg.originByOrga).length){ $('coStatus').textContent='Indiquez une ville de départ.'; $('coOrigin').focus(); return; }
+  carbonBusy=true;
+  const list=carbonPlaces();
+  const todo=list.filter(p=>cachedCoord(p)===undefined).length;
+  let done=0;
+  for(const p of list){
+    await geocode(p); done++;
+    $('coFill').style.width=Math.round(done/list.length*100)+'%';
+    if(todo) $('coStatus').textContent=`Géocodage ${done}/${list.length} (${todo} nouveaux lieux, ~1 s chacun) — ${p}`;
+  }
+  // geocode() met en cache les introuvables ; une erreur réseau laisse le lieu « en attente »
+  const prev=collectState();
+  fillCarbon(cachedCoord);
+  carbonCfg.done=true; prev.carbon={...carbonCfg};
+  carbonBusy=false;
+  renderAll(prev);
+  saveState();
+  $('coStatus').textContent=`✓ Bilan calculé (${list.length} lieux)`;
+  if(carbonPending){ carbonPending=false; computeCarbon(); }
+}
+
+function fmtKg(v){ return v>=1000?(v/1000).toLocaleString('fr-FR',{maximumFractionDigits:2})+' t':Math.round(v).toLocaleString('fr-FR')+' kg'; }
+function renderCarbon(){
+  renderCarbonMethod();
+  const res=$('coResult');
+  const iK=H.indexOf('CO2e_kg'), iM=H.indexOf('Mode_principal'), iD=H.indexOf('Distance_km');
+  if(iK<0){
+    res.innerHTML='<div class="card empty">Vérifiez la <b>ville de départ</b> (ville de rattachement des missionnaires), puis cliquez sur <b>Calculer le bilan</b>.<br><span style="font-size:11px">Le premier calcul géocode chaque destination (≈ 1 seconde par lieu) ; les suivants sont instantanés.</span></div>';
+    return;
+  }
+  const rows=RFiltered, calc=rows.filter(r=>r[iK]!==''&&r[iK]!==null);
+  const tot=calc.reduce((s,r)=>s+r[iK],0), km=calc.reduce((s,r)=>s+(r[iD]||0),0);
+  const by=(idx)=>{ const m={}; calc.forEach(r=>{ const k=String(r[idx]??'').trim()||'(vide)'; (m[k]??={n:0,km:0,kg:0}); m[k].n++; m[k].km+=r[iD]||0; m[k].kg+=r[iK]; }); return Object.entries(m).sort((a,b)=>b[1].kg-a[1].kg); };
+  const modes=by(iM);
+  const avionKg=(modes.find(([k])=>k==='Avion')||[0,{kg:0}])[1].kg;
+  const excl={}; rows.filter(r=>r[iK]===''||r[iK]===null).forEach(r=>{ const k=String(r[iM]||'Non calculé'); excl[k]=(excl[k]||0)+1; });
+  const oi=H.indexOf('Orga'), di=destColIdx();
+  const pct=v=>tot?(v/tot*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %':'–';
+
+  const kpis=[
+    {l:'Émissions totales',v:fmtKg(tot),s:'CO₂e, '+(carbonCfg.ar?'allers-retours':'allers simples')},
+    {l:'Missions calculées',v:calc.length.toLocaleString('fr-FR'),s:'sur '+rows.length.toLocaleString('fr-FR')+' OM'},
+    {l:'Moyenne par mission',v:calc.length?fmtKg(tot/calc.length):'–',s:'CO₂e'},
+    {l:'Distance totale',v:Math.round(km).toLocaleString('fr-FR')+' km',s:'distance réelle estimée'},
+    {l:'Part de l\'avion',v:pct(avionKg),s:'des émissions'},
+  ];
+  const tbl=(head,body)=>`<div class="tbl-wrap"><div style="max-height:300px;overflow:auto"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+  const modeRows=modes.map(([k,o])=>`<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${MODE_COLORS[k]||'#888'};margin-right:6px"></span>${esc(k)}</td><td>${o.n}</td><td>${Math.round(o.km).toLocaleString('fr-FR')}</td><td>${fmtKg(o.kg)}</td><td>${pct(o.kg)}</td></tr>`).join('');
+  const orgaRows=oi>=0?by(oi).map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}</td><td>${fmtKg(o.kg)}</td><td>${fmtKg(o.kg/o.n)}</td><td>${pct(o.kg)}</td></tr>`).join(''):'';
+  const destRows=by(di).slice(0,20).map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}</td><td>${Math.round(o.km/o.n).toLocaleString('fr-FR')}</td><td>${fmtKg(o.kg)}</td><td>${pct(o.kg)}</td></tr>`).join('');
+  const exclTxt=Object.entries(excl).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(k)} : <b>${n}</b>`).join(' · ');
+
+  res.innerHTML=`
+    <div class="stats-grid">${kpis.map(k=>`<div class="stat-card"><div class="stat-label">${k.l}</div><div class="stat-val">${k.v}</div><div class="stat-sub">${k.s}</div></div>`).join('')}</div>
+    ${exclTxt?`<div class="card" style="font-size:12px;color:var(--tx2);padding:10px 14px"><b>Non comptabilisés :</b> ${exclTxt}</div>`:''}
+    <div class="ch-grid">
+      <div class="ch-card"><div class="ch-hd"><span class="ch-title">Répartition par mode</span></div><canvas id="coPie"></canvas></div>
+      <div class="ch-card"><div class="ch-hd"><span class="ch-title">Par mode de transport</span></div>${tbl(['Mode','Missions','km','CO₂e','Part'],modeRows)}</div>
+      ${oi>=0?`<div class="ch-card"><div class="ch-hd"><span class="ch-title">Par Orga</span></div>${tbl(['Orga','Missions','CO₂e','Moy./mission','Part'],orgaRows)}</div>`:''}
+      <div class="ch-card"><div class="ch-hd"><span class="ch-title">Top 20 destinations</span></div>${tbl(['Destination','Missions','km / mission','CO₂e','Part'],destRows)}</div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div class="card-title" style="margin:0">Détail par voyage</div>
+        <button class="btn sm" onclick="exportCarbon()">⬇ CSV</button>
+      </div>
+      <div class="tbl-wrap"><div style="max-height:420px;overflow:auto"><table id="coTable"></table></div>
+        <div class="pager"><span class="pager-info" id="coPagerInfo"></span><button class="btn sm" id="coPrev" onclick="coGo(-1)">←</button><button class="btn sm" id="coNext" onclick="coGo(1)">→</button></div>
+      </div>
+    </div>`;
+
+  if(typeof Chart!=='undefined'&&modes.length){
+    if(CO.co){ CO.co.destroy(); CO.co=null; }
+    CO.co=new Chart($('coPie').getContext('2d'),{type:'doughnut',
+      data:{labels:modes.map(m=>m[0]),datasets:[{data:modes.map(m=>Math.round(m[1].kg)),backgroundColor:modes.map(m=>MODE_COLORS[m[0]]||'#888'),borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'right',labels:{font:{size:11}}},tooltip:{callbacks:{label:c=>`${c.label} : ${fmtKg(c.parsed)} (${pct(c.parsed)})`}}}}});
+  }
+  coRows=rows; coPage=0; renderCarbonTable();
+}
+const CO_COLS=[
+  {k:'om',t:'N° OM',c:'No_OM'},{k:'voy',t:'Voyageur',c:'Nom_du_voyageur'},{k:'orga',t:'Orga',c:'Orga'},
+  {k:'dep',t:'Départ',f:r=>originOf(r,H.indexOf('Orga'))},{k:'dest',t:'Destination',f:r=>r[destColIdx()]},
+  {k:'date',t:'Date départ',c:'Date_depart',date:true},{k:'mode',t:'Mode',c:'Mode_principal'},
+  {k:'km',t:'Distance (km)',c:'Distance_km',n:true},{k:'kg',t:'kg CO₂e',c:'CO2e_kg',n:true},
+];
+function coVal(r,col){ if(col.f) return col.f(r); const i=H.indexOf(col.c); return i>=0?r[i]:''; }
+function coSortBy(k){ if(coSort.k===k) coSort.d*=-1; else coSort={k,d:CO_COLS.find(c=>c.k===k).n?-1:1}; coPage=0; renderCarbonTable(); }
+function coSorted(){
+  const col=CO_COLS.find(c=>c.k===coSort.k);
+  return [...coRows].sort((a,b)=>{
+    const x=coVal(a,col), y=coVal(b,col);
+    if(col.n){ const nx=x===''?-Infinity:x, ny=y===''?-Infinity:y; return (nx-ny)*coSort.d; }
+    if(col.date){ const dx=toDate(x), dy=toDate(y); return ((dx?dx.getTime():0)-(dy?dy.getTime():0))*coSort.d; }
+    return String(x).localeCompare(String(y),'fr',{numeric:true})*coSort.d;
+  });
+}
+function renderCarbonTable(){
+  const el=$('coTable'); if(!el) return;
+  const rows=coSorted(), s=coPage*PS, e=Math.min(s+PS,rows.length);
+  const cols=CO_COLS.filter(c=>c.f||H.includes(c.c));
+  let h='<thead><tr>'+cols.map(c=>`<th class="${coSort.k===c.k?(coSort.d>0?'sa':'sd'):''}" onclick="coSortBy('${c.k}')">${c.t}</th>`).join('')+'</tr></thead><tbody>';
+  rows.slice(s,e).forEach(r=>{ h+='<tr>'+cols.map(c=>{ let v=coVal(r,c); if(c.date){const d=toDate(v);v=d?d.toLocaleDateString('fr-FR'):'';} else if(c.n&&v!=='') v=Number(v).toLocaleString('fr-FR'); return `<td title="${esc(v)}"${c.n?' style="text-align:right"':''}>${esc(v)}</td>`; }).join('')+'</tr>'; });
+  el.innerHTML=h+'</tbody>';
+  const t=Math.max(1,Math.ceil(rows.length/PS));
+  $('coPagerInfo').textContent=(rows.length?s+1:0)+'–'+e+' / '+rows.length+' · p.'+(coPage+1)+'/'+t;
+  $('coPrev').disabled=coPage===0; $('coNext').disabled=coPage>=t-1;
+}
+function coGo(d){ coPage=Math.max(0,Math.min(coPage+d,Math.ceil(coRows.length/PS)-1)); renderCarbonTable(); }
+function exportCarbon(){
+  const cols=CO_COLS.filter(c=>c.f||H.includes(c.c));
+  const lines=[cols.map(c=>c.t),...coSorted().map(r=>cols.map(c=>{ let v=coVal(r,c); if(c.date){const d=toDate(v);v=d?d.toLocaleDateString('fr-FR'):'';} else if(c.n&&v!=='') v=String(v).replace('.',','); return v; }))];
+  const csv='﻿'+lines.map(l=>l.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
+  const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv); a.download='bilan_carbone_OM.csv'; a.click();
+}
+function renderCarbonMethod(){
+  const f=v=>v.toLocaleString('fr-FR');
+  $('coMethod').innerHTML=`
+    <p><b>Formule :</b> émissions (kg CO₂e) = distance réelle (km) × facteur d'émission (g CO₂e / km / personne) ÷ 1 000, ${carbonCfg.ar?'× 2 pour l\'aller-retour':'aller simple'}.</p>
+    <p><b>Facteurs ADEME</b> (<a href="https://impactco2.fr/outils/transport" target="_blank" rel="noopener">Impact CO₂</a>, construction du véhicule + usage, par personne) :
+    ${EF_AVION.map(e=>`${e.name} ${f(e.g)} g`).join(' · ')} — traînées de condensation incluses ·
+    TGV ${f(EF.tgv.g)} g · Intercités ${f(EF.intercites.g)} g · Voiture thermique ${f(EF.thermique.g)} g · Voiture électrique ${f(EF.electrique.g)} g (conducteur seul).</p>
+    <p><b>Mode principal</b> déduit des réservations : avion si un trajet ou un montant avion existe, sinon train, sinon voiture de location. Une mission avion + train est comptée en avion. Les OM sans transport réservé (véhicule personnel, de service…) ne sont pas comptabilisés.</p>
+    <p><b>Distance</b> : vol d'oiseau entre la ville de départ et la destination (géocodage OpenStreetMap), puis
+    + ${DETOUR.avionPlusKm} km pour l'avion (approches et attente, convention ADEME) · × ${f(DETOUR.train)} pour le train · × ${f(DETOUR.voiture)} pour la voiture (détours du réseau, hypothèses du widget).
+    La tranche de facteur avion dépend de la distance d'un aller.</p>
+    <p class="muted">Ordre de grandeur, pas un bilan réglementaire : escales, classe de voyage et trajets intermédiaires ne sont pas connus. Les colonnes calculées (ƒ Mode principal, Distance km, CO2e kg) sont aussi disponibles dans le TCD et les Graphiques.</p>`;
 }
 
 // ── INIT ──
